@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **SDR encoding 2: bits stay in their own zone, and a text sets a bounded number of them.** The encoder hashed general text over 262,144 positions and then cast each index to `u16`, so the space really used was 65,536 positions and about 6% of a general text's bits wrapped into the protected zone `0..4096`. Nothing limited the number of bits (`num_active` was never applied): a text set about 23 per character, so a 3,000-character text filled 63% of the space and a 30,000-character one all of it. Two unrelated texts of random words then looked alike: Tanimoto 0.47 at 3,000 characters, 0.92 at 10,000, 1.00 at 30,000. Now each zone is hashed over its own positions (`4096..65536` general, `0..4096` protected), and a text keeps at most an eighth of its zone (7,680 general bits, 512 protected). A longer text keeps the bits of lowest rank, a rule that is the same for every text, so two texts still overlap in proportion to what they share. The same unrelated texts now score 0.08, 0.10 and 0.15 (test `unrelated_long_texts_no_longer_look_alike`); two 6,000-character texts with the same first half score 0.40, close to the third their shared part predicts, where they scored 0.81 before (`a_long_text_still_matches_what_it_shares`). A short query that one long record contains still ranks that record first; its score over the mean of unrelated records of the same length was 4.7 (4.9 before) for 600-character records, 1.7 (1.5) for 3,000 and 1.2 (1.0) for 10,000. Texts under about 330 characters set the same number of bits as before. Indices stay `u16`, so the record layout and the index layout do not change. `SDRInterpreter()` in Python now defaults to `total_bits=65536`; a larger value is limited to 65,536.
+
+- **Stores are re-encoded once, when they are opened.** `brain.aura` is now format version 4, which means "bits of encoding 2". A store of version 3 or lower is rewritten on open with bits made again from each record's content, and its SDR index is rebuilt; the startup report gets an `sdr_encoding` event (`migrated`, with the counts). The rewrite is staged, synced and renamed over the live file like compaction, so a crash leaves the old file or the new one; if it fails, the old file stays, still marked as version 3, and the next open tries again. Text is copied byte for byte and never decrypted or encrypted again (test `reencode_without_the_key_keeps_the_encrypted_text`). Both `Aura` and the older `AuraMemory` do this (tests `a_store_from_before_sdr_encoding_2_is_reencoded_on_open` in each). **A release before this one refuses to open a migrated store** ("Unsupported version: 4") rather than compare new bits with old ones: keep a copy of the store if you may need to go back.
+
+- **Identity and domain records are scored by SDR recall in their own zone.** They are encoded in the protected zone, and the query was encoded only in the general one. They matched at all only through the bits that wrapped, about 5% of the query's bits (70 of 1,304 for one 60-character text). The query is now encoded in both zones and each record is compared with the bits of its own zone (`SDRInterpreter::query_sdr`, `query_similarity`), so these records get the same scale of SDR score as any other (test `identity_records_are_scored_by_sdr_recall`). This can change which records the SDR signal puts forward.
+
+### Fixed
+
+- **A very long record could break the retrieval store.** A text of about 100 KB (the largest `store` accepts) set all 65,536 positions. The record header holds the bit count as `u16`, so it was written as 0 while all the indices followed it, and every record after it was read from the wrong place. The encoder no longer returns more than 7,680 bits, and a record with more bits than the header holds is refused instead of written (tests `a_count_the_header_cannot_hold_is_refused`, `a_full_sdr_does_not_break_the_records_after_it`).
+
 ## 1.64.2
 
 ### Fixed

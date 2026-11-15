@@ -10,7 +10,7 @@
 //! - `encryption` - ChaCha20-Poly1305 at-rest encryption
 //! - `sync` - P2P synchronization with CRDT merge
 //! - `embedded` - Minimal footprint for IoT/Edge
-//! - `lite` - Reduced SDR resolution (16k bits vs 256k)
+//! - `lite` - Reduced SDR resolution (16k bits vs 65k)
 
 #![allow(clippy::too_many_arguments)]
 #![allow(clippy::type_complexity)]

@@ -241,6 +241,54 @@ impl AuraMemory {
             None
         };
 
+        // A store written before SDR encoding 2: every record's bits are made
+        // again from its text (through the same projection `process` uses)
+        // and the index is rebuilt from them. See `sdr::SDR_ENCODING_VERSION`.
+        if storage.sdr_encoding_is_legacy() {
+            let encoder = SDRInterpreter::default();
+            let outcome = storage.reencode_sdr(|header| {
+                let readable = !header.text.is_empty()
+                    && !header.text.starts_with("<encrypted")
+                    && !header.text.starts_with("<decryption");
+                (readable && header.dna != "phantom").then(|| {
+                    let projected = match &projector {
+                        Some(p) => p.project(&header.text),
+                        None => header.text.clone(),
+                    };
+                    encoder.text_to_sdr(&projected, false)
+                })
+            });
+            match outcome {
+                Ok(report) => {
+                    let mut documents: Vec<(f64, String, Vec<u16>)> = storage
+                        .header_cache
+                        .read()
+                        .values()
+                        .map(|h| (h.timestamp(), h.id.clone(), h.sdr_indices.clone()))
+                        .collect();
+                    documents.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+                    let documents: Vec<(String, Vec<u16>)> = documents
+                        .into_iter()
+                        .map(|(_, id, bits)| (id, bits))
+                        .collect();
+                    index.clear();
+                    index.add_batch(&documents);
+                    if let Err(error) = index.save() {
+                        tracing::warn!(%error, "SDR index rebuilt in memory but not saved");
+                    }
+                    tracing::info!(
+                        reencoded = report.reencoded,
+                        kept = report.kept,
+                        "Re-encoded the store to SDR encoding {}",
+                        crate::sdr::SDR_ENCODING_VERSION
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "SDR re-encoding failed; similarity search is degraded until it succeeds");
+                }
+            }
+        }
+
         // ── Async Cortex: spawn background consolidation thread ──
         let (tx, rx) = bounded::<ConsolidationTask>(4096);
         let consolidation_active = Arc::new(AtomicBool::new(true));
@@ -2437,6 +2485,55 @@ mod tests {
         }
         assert_eq!(memory.count(), 20);
 
+        Ok(())
+    }
+
+    #[test]
+    fn a_store_from_before_sdr_encoding_2_is_reencoded_on_open() -> Result<()> {
+        let dir = tempdir()?;
+        let texts = [
+            "The Rust programming language is great for systems programming",
+            "Python is excellent for data science and machine learning",
+            "JavaScript runs in web browsers and Node.js servers",
+        ];
+        {
+            let memory = AuraMemory::new(dir.path())?;
+            for text in texts {
+                memory.process(text, false)?;
+            }
+            memory.flush_consolidation();
+            memory.flush()?;
+        }
+        // The state a release before SDR encoding 2 left: encoding 1 bits,
+        // format version 3.
+        {
+            let sdr = SDRInterpreter::default();
+            let storage = AuraStorage::new(dir.path())?;
+            storage.reencode_sdr(|header| Some(sdr.text_to_sdr_legacy(&header.text, false)))?;
+            storage.close()?;
+        }
+        let file = dir.path().join("brain.aura");
+        let mut bytes = std::fs::read(&file)?;
+        bytes[4..8].copy_from_slice(&3u32.to_le_bytes());
+        std::fs::write(&file, bytes)?;
+
+        let memory = AuraMemory::new(dir.path())?;
+        assert!(!memory.storage.sdr_encoding_is_legacy());
+        let headers = memory.storage.header_cache.read();
+        assert_eq!(headers.len(), texts.len());
+        for header in headers.values() {
+            assert_eq!(
+                header.sdr_indices,
+                memory.sdr.text_to_sdr(&header.text, false)
+            );
+            assert!(memory.index.contains(&header.id));
+        }
+        drop(headers);
+        let results = memory.retrieve("Rust systems programming", 3)?;
+        assert!(
+            results.first().is_some_and(|text| text.contains("Rust")),
+            "{results:?}"
+        );
         Ok(())
     }
 

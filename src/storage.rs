@@ -13,7 +13,12 @@ use crate::crypto::{decrypt_data, encrypt_data, EncryptionKey};
 use crate::types::{AuraSynapse, Flux, Pulse};
 
 const MAGIC_BYTES: &[u8; 4] = b"AURA";
-const FORMAT_VERSION: u32 = 3;
+/// 4: the records hold SDR bits of encoding 2 (`sdr::SDR_ENCODING_VERSION`).
+/// The record layout is the same as in 3; a file of version 3 or lower holds
+/// bits of encoding 1 and is re-encoded when its store is opened
+/// (`reencode_sdr`). A build that only knows version 3 refuses a version 4
+/// file instead of comparing new bits with old ones.
+const FORMAT_VERSION: u32 = 4;
 const FILE_HEADER_SIZE: u64 = 64;
 
 /// A memory record as stored on disk (V2/V3).
@@ -96,6 +101,18 @@ impl StoredRecord {
         } else {
             self.text.as_bytes().to_vec()
         };
+
+        // The header holds the count as u16. A larger count would wrap (65,536
+        // became 0) while all the indices were still written, and everything
+        // after this record would be read from the wrong place.
+        if self.sdr_indices.len() > u16::MAX as usize {
+            return Err(anyhow!(
+                "Record {} has {} SDR bits; the record format holds at most {}",
+                self.id,
+                self.sdr_indices.len(),
+                u16::MAX
+            ));
+        }
 
         // Flag byte: 0x00 = plaintext, 0x01 = encrypted
         let encrypted_flag: u8 = if encryption_key.is_some() { 0x01 } else { 0x00 };
@@ -314,6 +331,17 @@ pub struct AuraStorage {
     // Exclusive OS lock on `brain.lock`; held for the lifetime of the storage so
     // two processes cannot append to and compact the same brain concurrently.
     dir_lock: Mutex<Option<File>>,
+    // Version in the header of `brain.aura` (see FORMAT_VERSION).
+    format_version: AtomicU32,
+}
+
+/// What `reencode_sdr` did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SdrReencodeReport {
+    /// Records that got new bits.
+    pub reencoded: usize,
+    /// Records left with the bits they had (nothing to encode them from).
+    pub kept: usize,
 }
 
 impl AuraStorage {
@@ -341,7 +369,7 @@ impl AuraStorage {
 
         // Initialize file if needed
         if !exists {
-            Self::write_initial_header(&file_path)?;
+            Self::write_initial_header(&file_path, FORMAT_VERSION)?;
         }
 
         // Open persistent writer in Read/Write mode to allow seeking
@@ -369,6 +397,7 @@ impl AuraStorage {
             encryption_key,
             temporal_path,
             dir_lock: Mutex::new(Some(dir_lock)),
+            format_version: AtomicU32::new(FORMAT_VERSION),
         };
 
         if exists {
@@ -415,13 +444,13 @@ impl AuraStorage {
         self.encryption_key.is_some()
     }
 
-    fn write_initial_header(path: &Path) -> Result<()> {
+    fn write_initial_header(path: &Path, version: u32) -> Result<()> {
         let file = File::create(path)?;
         let mut writer = BufWriter::new(file);
 
         // Magic (4) + Version (4) + Count (8) + Created (8) + Padding (40) = 64
         writer.write_all(MAGIC_BYTES)?;
-        writer.write_u32::<LittleEndian>(FORMAT_VERSION)?;
+        writer.write_u32::<LittleEndian>(version)?;
         writer.write_u64::<LittleEndian>(0)?; // Initial count
 
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64();
@@ -446,6 +475,7 @@ impl AuraStorage {
         if version > FORMAT_VERSION {
             return Err(anyhow!("Unsupported version: {}", version));
         }
+        self.format_version.store(version, Ordering::Relaxed);
 
         let count = file.read_u64::<LittleEndian>()?;
         *self.record_count.write() = count;
@@ -824,7 +854,8 @@ impl AuraStorage {
             .with_extension(format!("aura.{}.purge.bak", uuid::Uuid::new_v4()));
 
         let write_result = (|| -> Result<()> {
-            Self::write_initial_header(&temporary)?;
+            // Compaction copies the bits as they are, so the version stays.
+            Self::write_initial_header(&temporary, self.format_version.load(Ordering::Relaxed))?;
             let file = OpenOptions::new().read(true).write(true).open(&temporary)?;
             let mut writer = BufWriter::new(file);
             writer.seek(SeekFrom::End(0))?;
@@ -842,23 +873,121 @@ impl AuraStorage {
             return Err(error);
         }
 
+        self.install_container(writer_slot, &temporary, &backup, &links)?;
+        Ok(records.len())
+    }
+
+    /// Whether the records hold SDR bits of an encoding older than the
+    /// current one (the file was written before format version 4).
+    pub fn sdr_encoding_is_legacy(&self) -> bool {
+        self.format_version.load(Ordering::Relaxed) < FORMAT_VERSION
+    }
+
+    /// Rewrite the container with new SDR bits and mark it as the current
+    /// format.
+    ///
+    /// `encode` gets each active record as the store holds it in RAM and
+    /// returns its new bits, or `None` to leave the old ones (a record with no
+    /// readable text). Everything else is copied as it is on disk: the text
+    /// bytes are neither decrypted nor encrypted again, so a store opened
+    /// without its key cannot lose text here. The replacement is staged,
+    /// synced and renamed over the live file as in `compact_active`: a crash
+    /// leaves the old container or the new one, and a failure leaves the old
+    /// one, still marked as the old format, so the next open tries again.
+    pub fn reencode_sdr<F>(&self, encode: F) -> Result<SdrReencodeReport>
+    where
+        F: Fn(&StoredHeader) -> Option<Vec<u16>>,
+    {
+        self.flush()?;
+        let mut writer_slot = self.writer.lock();
+        if let Some(writer) = writer_slot.as_mut() {
+            writer.flush()?;
+            writer.get_ref().sync_all()?;
+        }
+        *self.needs_flush.lock() = false;
+
+        let links = self.temporal_links();
+        let temporary = self
+            .file_path
+            .with_extension(format!("aura.{}.sdr.tmp", uuid::Uuid::new_v4()));
+        let backup = self
+            .file_path
+            .with_extension(format!("aura.{}.sdr.bak", uuid::Uuid::new_v4()));
+
+        let mut report = SdrReencodeReport::default();
+        let write_result = (|| -> Result<()> {
+            Self::write_initial_header(&temporary, FORMAT_VERSION)?;
+            let file = OpenOptions::new().read(true).write(true).open(&temporary)?;
+            let mut writer = BufWriter::new(file);
+            writer.seek(SeekFrom::End(0))?;
+
+            let mut source = BufReader::new(File::open(&self.file_path)?);
+            let len = source.get_ref().metadata()?.len();
+            source.seek(SeekFrom::Start(FILE_HEADER_SIZE))?;
+            let offsets = self.offsets.read();
+            let headers = self.header_cache.read();
+            while source.stream_position()? < len {
+                let offset = source.stream_position()?;
+                let mut entry = read_index_entry(&mut source, len)?;
+                // Only the current copy of a record is kept, as in compaction:
+                // deleted records and replaced copies stay behind.
+                if offsets.get(&entry.id) != Some(&offset) {
+                    continue;
+                }
+                match headers.get(&entry.id).and_then(|header| encode(header)) {
+                    Some(bits) => {
+                        entry.sdr_indices = bits;
+                        report.reencoded += 1;
+                    }
+                    None => report.kept += 1,
+                }
+                write_index_entry(&mut writer, &entry)?;
+            }
+            writer.seek(SeekFrom::Start(8))?;
+            writer.write_u64::<LittleEndian>((report.reencoded + report.kept) as u64)?;
+            writer.flush()?;
+            writer.get_ref().sync_all()?;
+            Ok(())
+        })();
+        if let Err(error) = write_result {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error);
+        }
+
+        self.install_container(writer_slot, &temporary, &backup, &links)?;
+        self.format_version.store(FORMAT_VERSION, Ordering::Relaxed);
+        Ok(report)
+    }
+
+    /// Put a staged container in place of the live one and load it.
+    ///
+    /// The caller holds the writer lock (so no append is lost) and has synced
+    /// `temporary`. A hard-linked backup allows rollback if the new container
+    /// cannot be indexed.
+    fn install_container(
+        &self,
+        mut writer_slot: parking_lot::MutexGuard<'_, Option<BufWriter<File>>>,
+        temporary: &Path,
+        backup: &Path,
+        links: &HashMap<String, String>,
+    ) -> Result<()> {
         self.reader.lock().take();
         writer_slot.take();
 
         let swap_result = (|| -> Result<()> {
-            if std::fs::hard_link(&self.file_path, &backup).is_err() {
-                std::fs::copy(&self.file_path, &backup)?;
+            if std::fs::hard_link(&self.file_path, backup).is_err() {
+                std::fs::copy(&self.file_path, backup)?;
             }
             // `rename` replaces the destination atomically on both POSIX and
             // Windows (MoveFileExW with MOVEFILE_REPLACE_EXISTING).
-            std::fs::rename(&temporary, &self.file_path)?;
+            std::fs::rename(temporary, &self.file_path)?;
             sync_parent_dir(&self.file_path);
             Ok(())
         })();
 
         if let Err(error) = swap_result {
-            let _ = std::fs::remove_file(&temporary);
-            let _ = std::fs::remove_file(&backup);
+            let _ = std::fs::remove_file(temporary);
+            let _ = std::fs::remove_file(backup);
             self.reopen_handles_into(&mut writer_slot)?;
             return Err(error);
         }
@@ -869,20 +998,20 @@ impl AuraStorage {
         if let Err(error) = reopen {
             self.reader.lock().take();
             writer_slot.take();
-            std::fs::rename(&backup, &self.file_path)?;
+            std::fs::rename(backup, &self.file_path)?;
             self.reopen_handles_into(&mut writer_slot)?;
             self.rebuild_index()?;
-            self.restore_temporal_links(&links);
+            self.restore_temporal_links(links);
             return Err(error);
         }
 
-        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::remove_file(backup);
         *self.dirty_header.lock() = false;
         *self.needs_flush.lock() = false;
         drop(writer_slot);
-        self.restore_temporal_links(&links);
+        self.restore_temporal_links(links);
         self.save_temporal_chain()?;
-        Ok(records.len())
+        Ok(())
     }
 
     fn reopen_handles_into(&self, writer_slot: &mut Option<BufWriter<File>>) -> Result<()> {
@@ -1179,6 +1308,207 @@ mod tests {
         }
     }
 
+    /// Mark a closed store as written before format version 4.
+    fn mark_as_version_3(dir: &Path) -> Result<()> {
+        let path = dir.join("brain.aura");
+        let mut bytes = std::fs::read(&path)?;
+        bytes[4..8].copy_from_slice(&3u32.to_le_bytes());
+        std::fs::write(&path, bytes)?;
+        Ok(())
+    }
+
+    fn version_in_file(dir: &Path) -> Result<u32> {
+        let bytes = std::fs::read(dir.join("brain.aura"))?;
+        Ok(u32::from_le_bytes(bytes[4..8].try_into()?))
+    }
+
+    #[test]
+    fn a_new_store_holds_the_current_sdr_encoding() -> Result<()> {
+        let dir = tempdir()?;
+        let storage = AuraStorage::new(dir.path())?;
+        assert!(!storage.sdr_encoding_is_legacy());
+        storage.close()?;
+        assert_eq!(version_in_file(dir.path())?, FORMAT_VERSION);
+        Ok(())
+    }
+
+    #[test]
+    fn reencode_gives_new_bits_and_marks_the_current_format() -> Result<()> {
+        let dir = tempdir()?;
+        {
+            let storage = AuraStorage::new(dir.path())?;
+            for (id, bits) in [
+                ("A", vec![1u16, 2, 3]),
+                ("B", vec![4, 5]),
+                ("C", vec![6, 7]),
+            ] {
+                let mut record = mock_record(id);
+                record.sdr_indices = bits;
+                record.text = format!("text of {id}");
+                record.intensity = 2.5;
+                storage.append(&record)?;
+            }
+            storage.close()?;
+        }
+        mark_as_version_3(dir.path())?;
+
+        let storage = AuraStorage::new(dir.path())?;
+        assert!(storage.sdr_encoding_is_legacy());
+        // Compaction copies the bits, so it must not claim the new encoding.
+        storage.compact_active()?;
+        assert!(storage.sdr_encoding_is_legacy());
+        assert_eq!(version_in_file(dir.path())?, 3);
+
+        // A replaced copy and a deleted record are left behind.
+        let mut newer = mock_record("A");
+        newer.sdr_indices = vec![1, 2, 3, 9];
+        newer.text = "newer text of A".to_string();
+        storage.append(&newer)?;
+        storage.delete("B");
+        storage.set_next_id("A", "C");
+
+        let report = storage.reencode_sdr(|header| (header.id == "A").then(|| vec![10, 20]))?;
+        assert_eq!(
+            report,
+            SdrReencodeReport {
+                reencoded: 1,
+                kept: 1
+            }
+        );
+        assert!(!storage.sdr_encoding_is_legacy());
+        let check = |storage: &AuraStorage| -> Result<()> {
+            let a = storage.get_header("A").expect("A is kept");
+            assert_eq!(a.sdr_indices, vec![10, 20]);
+            assert_eq!(a.text, "newer text of A");
+            assert_eq!(*a.next_id.read(), Some("C".to_string()));
+            let c = storage.read("C")?.expect("C is kept");
+            assert_eq!(c.sdr_indices, vec![6, 7], "no new bits: the old ones stay");
+            assert_eq!(c.text, "text of C");
+            assert!(storage.get_header("B").is_none());
+            assert_eq!(storage.count(), 2);
+            Ok(())
+        };
+        check(&storage)?;
+        // New records go after the rewritten ones.
+        storage.append(&mock_record("D"))?;
+        storage.close()?;
+        assert_eq!(version_in_file(dir.path())?, FORMAT_VERSION);
+
+        let reopened = AuraStorage::new(dir.path())?;
+        assert!(!reopened.sdr_encoding_is_legacy());
+        check_after_append(&reopened)?;
+        fn check_after_append(storage: &AuraStorage) -> Result<()> {
+            assert_eq!(storage.count(), 3);
+            assert_eq!(storage.read("D")?.expect("D").text, "text");
+            assert_eq!(
+                storage.get_header("A").expect("A").sdr_indices,
+                vec![10, 20]
+            );
+            Ok(())
+        }
+        // No staging or backup file is left next to the container.
+        let leftovers: Vec<String> = std::fs::read_dir(dir.path())?
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .filter(|name| name.contains(".sdr."))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_reencode_leaves_the_old_container() -> Result<()> {
+        let dir = tempdir()?;
+        {
+            let storage = AuraStorage::new(dir.path())?;
+            let mut record = mock_record("A");
+            record.sdr_indices = vec![1, 2, 3];
+            storage.append(&record)?;
+            storage.close()?;
+        }
+        mark_as_version_3(dir.path())?;
+        let storage = AuraStorage::new(dir.path())?;
+        // More bits than the record format holds: refused before anything is replaced.
+        assert!(storage
+            .reencode_sdr(|_| Some(vec![0; u16::MAX as usize + 1]))
+            .is_err());
+        assert!(
+            storage.sdr_encoding_is_legacy(),
+            "the next open tries again"
+        );
+        assert_eq!(
+            storage.get_header("A").expect("A").sdr_indices,
+            vec![1, 2, 3]
+        );
+        storage.append(&mock_record("B"))?;
+        storage.close()?;
+        assert_eq!(version_in_file(dir.path())?, 3);
+        let reopened = AuraStorage::new(dir.path())?;
+        assert_eq!(reopened.count(), 2);
+        Ok(())
+    }
+
+    #[cfg(feature = "encryption")]
+    #[test]
+    fn reencode_without_the_key_keeps_the_encrypted_text() -> Result<()> {
+        let dir = tempdir()?;
+        let key = EncryptionKey::generate();
+        {
+            let storage = AuraStorage::with_encryption(dir.path(), Some(key.clone()))?;
+            let mut record = mock_record("A");
+            record.text = "the secret launch date".to_string();
+            record.sdr_indices = vec![1, 2, 3];
+            storage.append(&record)?;
+            storage.close()?;
+        }
+        mark_as_version_3(dir.path())?;
+        {
+            // Opened without the key, the text cannot be read; whatever the
+            // caller answers, the bytes on disk are copied, not written anew.
+            let storage = AuraStorage::new(dir.path())?;
+            assert_ne!(
+                storage.get_header("A").expect("A").text,
+                "the secret launch date"
+            );
+            storage.reencode_sdr(|_| Some(vec![10, 20]))?;
+            storage.close()?;
+        }
+        let storage = AuraStorage::with_encryption(dir.path(), Some(key))?;
+        let record = storage.read("A")?.expect("A");
+        assert_eq!(record.text, "the secret launch date");
+        assert_eq!(record.sdr_indices, vec![10, 20]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_full_sdr_does_not_break_the_records_after_it() -> Result<()> {
+        // The most bits the encoder returns: the count still fits the header.
+        let mut full = mock_record("FULL");
+        full.sdr_indices = (0..u16::MAX).collect();
+        let mut bytes = Vec::new();
+        full.write_to(&mut bytes)?;
+        mock_record("NEXT").write_to(&mut bytes)?;
+
+        let mut reader = std::io::Cursor::new(bytes);
+        let first = StoredRecord::read_from(&mut reader, 0)?;
+        assert_eq!(first.sdr_indices.len(), u16::MAX as usize);
+        assert_eq!(first.text, "text");
+        let second = StoredRecord::read_from(&mut reader, 0)?;
+        assert_eq!(second.id, "NEXT");
+        assert_eq!(second.text, "text");
+        Ok(())
+    }
+
+    #[test]
+    fn a_count_the_header_cannot_hold_is_refused() {
+        // 65,536 was written as 0 with all the indices after it.
+        let mut over = mock_record("OVER");
+        over.sdr_indices = vec![0; u16::MAX as usize + 1];
+        let mut bytes = Vec::new();
+        assert!(over.write_to(&mut bytes).is_err());
+        assert!(bytes.is_empty(), "nothing is written for a refused record");
+    }
+
     #[test]
     fn lock_file_of_open_brain_stays_readable() -> Result<()> {
         let dir = tempdir()?;
@@ -1378,6 +1708,43 @@ fn read_index_entry<R: Read + Seek>(file: &mut R, len: u64) -> std::io::Result<I
         encrypted,
         text_bytes,
     })
+}
+
+/// Write one record exactly as `read_index_entry` read it (the text bytes stay
+/// as they are on disk, encrypted or not).
+fn write_index_entry<W: Write>(writer: &mut W, entry: &IndexEntry) -> Result<()> {
+    if entry.sdr_indices.len() > u16::MAX as usize {
+        return Err(anyhow!(
+            "Record {} has {} SDR bits; the record format holds at most {}",
+            entry.id,
+            entry.sdr_indices.len(),
+            u16::MAX
+        ));
+    }
+    let mut id_bytes = [0u8; 32];
+    let id_raw = entry.id.as_bytes();
+    let len = std::cmp::min(id_raw.len(), 32);
+    id_bytes[..len].copy_from_slice(&id_raw[..len]);
+    let mut dna_bytes = [0u8; 16];
+    let dna_raw = entry.dna.as_bytes();
+    let len = std::cmp::min(dna_raw.len(), 16);
+    dna_bytes[..len].copy_from_slice(&dna_raw[..len]);
+
+    writer.write_all(&id_bytes)?;
+    writer.write_all(&dna_bytes)?;
+    writer.write_f64::<LittleEndian>(entry.timestamp)?;
+    writer.write_f32::<LittleEndian>(entry.intensity)?;
+    writer.write_f32::<LittleEndian>(entry.stability)?;
+    writer.write_f32::<LittleEndian>(entry.decay_velocity)?;
+    writer.write_f32::<LittleEndian>(entry.entropy)?;
+    writer.write_u16::<LittleEndian>(entry.sdr_indices.len() as u16)?;
+    writer.write_u32::<LittleEndian>(entry.text_bytes.len() as u32)?;
+    writer.write_u8(if entry.encrypted { 0x01 } else { 0x00 })?;
+    for &bit in &entry.sdr_indices {
+        writer.write_u16::<LittleEndian>(bit)?;
+    }
+    writer.write_all(&entry.text_bytes)?;
+    Ok(())
 }
 
 /// Take an exclusive, non-blocking inter-process lock on `brain.lock`.

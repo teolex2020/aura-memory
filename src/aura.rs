@@ -817,6 +817,56 @@ impl Aura {
             false,
         ));
 
+        // A retrieval store written before SDR encoding 2 holds bits the
+        // encoder no longer produces (they wrapped into the protected zone and
+        // grew without limit, see `sdr::SDR_ENCODING_VERSION`). Queries would
+        // be compared with them at random, so every record's bits are made
+        // again from its content, and the index is rebuilt from them below.
+        if storage.sdr_encoding_is_legacy() {
+            let retrieval_path = path_buf.join("brain.aura").display().to_string();
+            let outcome = storage.reencode_sdr(|header| {
+                if let Some(rec) = loaded_records.get(&header.id) {
+                    return Some(sdr.text_to_sdr(&rec.content, rec.level.is_identity_sdr()));
+                }
+                // No record to take the content from: the stored text, unless
+                // it could not be read (a store opened without its key).
+                let readable = !header.text.is_empty()
+                    && !header.text.starts_with("<encrypted")
+                    && !header.text.starts_with("<decryption");
+                (readable && header.dna != "phantom")
+                    .then(|| sdr.text_to_sdr(&header.text, header.dna == "user_core"))
+            });
+            match outcome {
+                Ok(report) => {
+                    index.clear();
+                    startup_events.push(startup_event(
+                        "sdr_encoding",
+                        retrieval_path,
+                        "migrated",
+                        Some(format!(
+                            "re-encoded {} records to SDR encoding {}, kept {} as they were",
+                            report.reencoded,
+                            crate::sdr::SDR_ENCODING_VERSION,
+                            report.kept
+                        )),
+                        false,
+                    ));
+                }
+                Err(error) => {
+                    // The old container is still in place and still marked as
+                    // the old format: the next open tries again.
+                    tracing::warn!(%error, "SDR re-encoding failed; SDR recall is degraded until it succeeds");
+                    startup_events.push(startup_event(
+                        "sdr_encoding",
+                        retrieval_path,
+                        "migration_failed",
+                        Some(error.to_string()),
+                        false,
+                    ));
+                }
+            }
+        }
+
         // Fix legacy records: confidence defaults to 0.90 on deserialization,
         // but should match the stored source_type for non-"recorded" records.
         let mut migrated_ids: Vec<String> = Vec::new();
@@ -11928,11 +11978,11 @@ impl Aura {
 
     /// Surprise metric: 1 - Tanimoto(predicted, actual).
     pub fn surprise(&self, predicted_id: &str, actual_text: &str) -> Result<f32> {
-        let actual_sdr = self.sdr.text_to_sdr(actual_text, false);
+        let actual_sdr = self.sdr.query_sdr(actual_text);
         if let Some(predicted) = self.storage.get_header(predicted_id) {
             let similarity = self
                 .sdr
-                .tanimoto_sparse(&predicted.sdr_indices, &actual_sdr);
+                .query_similarity(&actual_sdr, &predicted.sdr_indices);
             Ok(1.0 - similarity)
         } else {
             Ok(1.0)
@@ -19281,6 +19331,183 @@ mod tests {
         assert!(aura.index.contains(&id));
         assert!(std::fs::read(dir.path().join("index").join("sdr.idx"))?.starts_with(b"AEF1"));
         aura.close()?;
+        Ok(())
+    }
+
+    /// Put a closed store back into the state a release before SDR encoding 2
+    /// left it in: encoding 1 bits in the retrieval store, format version 3.
+    fn downgrade_to_sdr_encoding_1(dir: &std::path::Path) -> Result<()> {
+        let sdr = SDRInterpreter::default();
+        let storage = crate::storage::AuraStorage::new(dir)?;
+        storage.reencode_sdr(|header| {
+            Some(sdr.text_to_sdr_legacy(&header.text, header.dna == "user_core"))
+        })?;
+        storage.close()?;
+        drop(storage);
+        let path = dir.join("brain.aura");
+        let mut bytes = std::fs::read(&path)?;
+        bytes[4..8].copy_from_slice(&3u32.to_le_bytes());
+        std::fs::write(&path, bytes)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_store_from_before_sdr_encoding_2_is_reencoded_on_open() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().to_str().unwrap();
+        let long = |topic: &str| -> String {
+            (0..120)
+                .map(|i| {
+                    format!(
+                        "{topic} note {i} covers step {} of the {topic} runbook.",
+                        i * 7
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let mut stored: Vec<(String, String, bool)> = Vec::new();
+        {
+            let aura = Aura::open(path)?;
+            let texts: Vec<(String, Option<Level>)> = vec![
+                (
+                    "The deploy queue runs on the zqmigrate host".to_string(),
+                    None,
+                ),
+                (long("billing"), None),
+                (long("gardening"), None),
+                (
+                    "Teo prefers dark roast coffee in the morning".to_string(),
+                    Some(Level::Identity),
+                ),
+            ];
+            for (text, level) in texts {
+                let rec = aura.store(
+                    &text, level, None, None, None, None, None, None, None, None, None,
+                )?;
+                stored.push((rec.id.clone(), text, rec.level.is_identity_sdr()));
+            }
+            aura.close()?;
+        }
+        downgrade_to_sdr_encoding_1(dir.path())?;
+
+        let events_of = |aura: &Aura| -> Vec<String> {
+            aura.get_startup_validation_report()
+                .events
+                .iter()
+                .filter(|event| event.surface == "sdr_encoding")
+                .map(|event| {
+                    format!(
+                        "{} {}",
+                        event.status,
+                        event.detail.clone().unwrap_or_default()
+                    )
+                })
+                .collect()
+        };
+        {
+            let aura = Aura::open(path)?;
+            let events = events_of(&aura);
+            assert_eq!(events.len(), 1, "{events:?}");
+            assert!(
+                events[0].starts_with("migrated re-encoded 4 records"),
+                "{events:?}"
+            );
+            for (id, text, is_identity) in &stored {
+                let header = aura.storage.get_header(id).expect("retrieval entry");
+                assert_eq!(
+                    header.sdr_indices,
+                    aura.sdr.text_to_sdr(text, *is_identity),
+                    "bits of the current encoding"
+                );
+                assert_ne!(
+                    header.sdr_indices,
+                    aura.sdr.text_to_sdr_legacy(text, *is_identity)
+                );
+                assert_eq!(&header.text, text);
+                assert!(aura.index.contains(id), "indexed again");
+            }
+            // Two long notes on different topics looked alike to encoding 1.
+            let billing = aura.storage.get_header(&stored[1].0).unwrap();
+            let gardening = aura.storage.get_header(&stored[2].0).unwrap();
+            let before = aura.sdr.tanimoto_sparse(
+                &aura.sdr.text_to_sdr_legacy(&stored[1].1, false),
+                &aura.sdr.text_to_sdr_legacy(&stored[2].1, false),
+            );
+            let after = aura
+                .sdr
+                .tanimoto_sparse(&billing.sdr_indices, &gardening.sdr_indices);
+            assert!(after < before, "after {after:.3}, before {before:.3}");
+
+            let found =
+                aura.recall_structured("zqmigrate host", Some(3), None, None, None, None)?;
+            assert_eq!(
+                found.first().map(|(_, rec)| rec.id.as_str()),
+                Some(stored[0].0.as_str())
+            );
+            aura.close()?;
+        }
+        // Done once: the store is the current format now.
+        let aura = Aura::open(path)?;
+        assert!(events_of(&aura).is_empty());
+        assert!(aura.index.contains(&stored[0].0));
+        aura.close()?;
+        Ok(())
+    }
+
+    #[test]
+    fn identity_records_are_scored_by_sdr_recall() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let aura = Aura::open(dir.path().to_str().unwrap())?;
+        let rec = aura.store(
+            "Teo prefers dark roast coffee in the morning",
+            Some(Level::Identity),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )?;
+        let other = aura.store(
+            "The quarterly report is due on the ninth of March",
+            Some(Level::Identity),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )?;
+        let header = aura.storage.get_header(&rec.id).expect("retrieval entry");
+        assert!(aura.sdr.in_protected_zone(&header.sdr_indices));
+        let records = aura.records.read();
+        let aura_index: HashMap<String, String> = HashMap::new();
+        let scored = crate::recall::collect_sdr(
+            &aura.sdr,
+            &aura.index,
+            &aura.storage,
+            &aura_index,
+            &records,
+            "dark roast coffee",
+            5,
+            &[rec.namespace.as_str()],
+        );
+        let score_of = |id: &str| {
+            scored
+                .iter()
+                .find(|(found, _)| found == id)
+                .map(|(_, score)| *score)
+        };
+        let hit = score_of(&rec.id).expect("the identity record is scored");
+        assert!(hit > 0.1, "{hit:.3}");
+        assert!(hit > score_of(&other.id).unwrap_or(0.0) * 2.0);
         Ok(())
     }
 

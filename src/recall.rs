@@ -107,11 +107,14 @@ pub fn collect_sdr(
     top_k: usize,
     namespaces: &[&str],
 ) -> Vec<(String, f32)> {
-    // Generate query SDR
-    let query_sdr = sdr.text_to_sdr(query, false);
+    // The query in both zones: identity and domain records live in the
+    // protected zone, which shares no positions with the general one, so each
+    // record is compared with the query bits of its own zone.
+    let query_sdr = sdr.query_sdr(query);
     if query_sdr.is_empty() {
         return vec![];
     }
+    let query_bits = query_sdr.all_bits();
 
     let cache = storage.header_cache.read();
     let mut results = Vec::new();
@@ -121,7 +124,7 @@ pub fn collect_sdr(
     // candidate pool when other namespaces crowd out in-scope records.
     loop {
         results.clear();
-        let candidates = index.search(&query_sdr, pool, 1);
+        let candidates = index.search(&query_bits, pool, 1);
         let exhausted = candidates.len() < pool;
 
         for (aura_id, _overlap) in candidates {
@@ -144,7 +147,7 @@ pub fn collect_sdr(
 
             // Compute Tanimoto similarity
             if let Some(header) = cache.get(&aura_id) {
-                let score = sdr.tanimoto_sparse(&query_sdr, &header.sdr_indices);
+                let score = sdr.query_similarity(&query_sdr, &header.sdr_indices);
                 if score > 0.0 {
                     results.push((record_id, score));
                 }

@@ -51,6 +51,19 @@ impl InvertedIndex {
     }
 
     /// Whether a record is in the index.
+    /// Forget every document (the files stay until the next `save`).
+    pub fn clear(&self) {
+        // Lock order is id_map -> reverse_map -> next_doc_id -> bit_index.
+        let mut id_map = self.id_map.write();
+        let mut reverse_map = self.reverse_map.write();
+        let mut next_doc_id = self.next_doc_id.write();
+        let mut bit_index = self.bit_index.write();
+        id_map.clear();
+        reverse_map.clear();
+        *next_doc_id = 0;
+        bit_index.clear();
+    }
+
     pub fn contains(&self, external_id: &str) -> bool {
         self.id_map.read().contains_key(external_id)
     }

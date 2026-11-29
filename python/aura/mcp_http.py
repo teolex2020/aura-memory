@@ -72,6 +72,20 @@ def _request_api_key(request: Request) -> str | None:
     return request.headers.get("x-api-key")
 
 
+def _host_name(host_header: str) -> str:
+    """The name part of a ``Host`` header: ``[::1]:8080`` -> ``[::1]``."""
+    host = host_header.strip().lower()
+    if host.startswith("["):
+        end = host.find("]")
+        return host[: end + 1] if end != -1 else host
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def _loopback_host_header(host_header: str) -> bool:
+    name = _host_name(host_header)
+    return _is_loopback(name.strip("[]"))
+
+
 @app.middleware("http")
 async def _require_api_key(request: Request, call_next):
     expected = _configured_api_key()
@@ -80,6 +94,11 @@ async def _require_api_key(request: Request, call_next):
         supplied = _request_api_key(request) or ""
         if not hmac.compare_digest(supplied.encode(), expected.encode()):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    elif expected is None and needs_auth:
+        # Without a key the server is loopback-only; a web page that rebinds
+        # its own name onto 127.0.0.1 still sends its own name as Host.
+        if not _loopback_host_header(request.headers.get("host", "")):
+            return JSONResponse({"detail": "Forbidden host"}, status_code=403)
     return await call_next(request)
 
 
@@ -320,6 +339,11 @@ class StoreRequest(BaseModel):
     content: str
     level: Optional[str] = None
     tags: Optional[List[str]] = None
+    # Where the text came from (e.g. "n8n", "email"); shown to the model.
+    channel: Optional[str] = None
+    # An HTTP caller cannot vouch for the user's own words: omitted means
+    # "inferred"; a claimed "recorded" is kept but marked as relayed.
+    source_type: Optional[str] = None
 
 class RecallRequest(BaseModel):
     query: str
@@ -330,7 +354,9 @@ class RecallRequest(BaseModel):
 def rest_store(req: StoreRequest):
     brain = get_brain()
     level = _parse_level(req.level) if req.level else None
-    rid = brain.store(req.content, level=level, tags=req.tags)
+    source_type, metadata = model_write_provenance(req.source_type)
+    rid = brain.store(req.content, level=level, tags=req.tags, channel=req.channel,
+                      source_type=source_type, metadata=metadata)
     return {"id": rid}
 
 @app.post("/recall")

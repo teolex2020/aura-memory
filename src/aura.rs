@@ -2606,9 +2606,20 @@ impl Aura {
             None,
             None,
             || {
-                let mut scored =
-                    self.recall_core(query, recall::RELEVANCE_POOL, 0.1, true, None, None)?;
+                // Records the app may not see are dropped before anything is
+                // activated; when they took places in the pool, a wider search
+                // refills it so they cannot crowd out what the app may see.
+                let pool = recall::RELEVANCE_POOL;
+                let mut scored = self.recall_core_ranked(query, pool, 0.1, true, None)?;
+                let found = scored.len();
                 scored.retain(|(_, record)| scope.allows(record));
+                if scored.len() < found && found >= pool {
+                    scored =
+                        self.recall_core_ranked(query, pool.saturating_mul(3), 0.1, true, None)?;
+                    scored.retain(|(_, record)| scope.allows(record));
+                    scored.truncate(pool);
+                }
+                self.recall_finalize(&scored, query, None);
                 recall::trim_by_relevance(
                     &mut scored,
                     recall::RELEVANCE_CUT,
@@ -3674,6 +3685,51 @@ impl Aura {
         namespaces: Option<&[&str]>,
         within: Option<&dyn Fn(&Record) -> bool>,
     ) -> Result<Vec<(f32, Record)>> {
+        let scored = self.recall_core_unfinalized(
+            query,
+            top_k,
+            min_strength,
+            expand_connections,
+            namespaces,
+            within,
+        )?;
+        // a subset search is one part of a recall: its caller finalizes what
+        // it shows, so a record found by both parts is activated once
+        if within.is_none() {
+            self.recall_finalize(&scored, query, session_id);
+        }
+        Ok(scored)
+    }
+
+    /// The ranked global list of `recall_core`, without activating anything:
+    /// the caller filters it and finalizes only what it keeps.
+    fn recall_core_ranked(
+        &self,
+        query: &str,
+        top_k: usize,
+        min_strength: f32,
+        expand_connections: bool,
+        namespaces: Option<&[&str]>,
+    ) -> Result<Vec<(f32, Record)>> {
+        self.recall_core_unfinalized(
+            query,
+            top_k,
+            min_strength,
+            expand_connections,
+            namespaces,
+            None,
+        )
+    }
+
+    fn recall_core_unfinalized(
+        &self,
+        query: &str,
+        top_k: usize,
+        min_strength: f32,
+        expand_connections: bool,
+        namespaces: Option<&[&str]>,
+        within: Option<&dyn Fn(&Record) -> bool>,
+    ) -> Result<Vec<(f32, Record)>> {
         // Retrieve a bounded candidate window before belief admission so a
         // highly-ranked losing hypothesis cannot consume the entire requested
         // top-k and hide its winning replacement.
@@ -3732,12 +3788,6 @@ impl Aura {
         drop(concept_eng);
         drop(causal_eng);
         drop(policy_eng);
-
-        // a subset search is one part of a recall: its caller finalizes what
-        // it shows, so a record found by both parts is activated once
-        if within.is_none() {
-            self.recall_finalize(&scored, query, session_id);
-        }
         Ok(scored)
     }
 

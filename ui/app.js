@@ -112,6 +112,16 @@ async function apiCall(endpoint, options = {}) {
     }
 }
 
+// Memory text comes from users, agents and web pages: never insert it as HTML.
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function showToast(message, type = 'success') {
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
@@ -119,7 +129,7 @@ function showToast(message, type = 'success') {
     const iconClass = type === 'success' ? 'ph-check-circle' : 'ph-warning-circle';
     
     toast.innerHTML = `
-        <span><i class="ph ${iconClass}" style="margin-right: 8px;"></i>${message}</span>
+        <span><i class="ph ${iconClass}" style="margin-right: 8px;"></i>${escapeHtml(message)}</span>
         <button class="close-modal" style="margin-left: 10px; background: none; border: none; color: inherit; cursor: pointer;">
             <i class="ph ph-x"></i>
         </button>
@@ -159,7 +169,7 @@ function getDnaBadgeHTML(dna) {
     else if (dna === 'working' || dna === '"working"') { cls = 'dna-working'; text = 'Working'; }
     else if (dna === 'phantom') { cls = 'dna-general'; text = 'Phantom'; }
     
-    return `<span class="dna-badge ${cls}">${text}</span>`;
+    return `<span class="dna-badge ${cls}">${escapeHtml(text)}</span>`;
 }
 
 // --- 1. Dashboard ---
@@ -183,8 +193,6 @@ async function loadDashboardStats() {
         
         // Update basic numbers
         document.getElementById('stat-total-memories').textContent = stats.total_memories.toLocaleString();
-        document.getElementById('stat-plasticity-boosts').textContent = stats.plasticity_boosts.toLocaleString();
-        document.getElementById('stat-plasticity-decays').textContent = stats.plasticity_decays.toLocaleString();
         document.getElementById('stat-phantoms').textContent = stats.phantom_count.toLocaleString();
         
         document.getElementById('version-badge').textContent = stats.version;
@@ -311,9 +319,9 @@ async function loadMemories() {
                 const intensityPercent = Math.min(100, (mem.intensity / 100) * 100); // Usually intensity starts at 100+
                 
                 tr.innerHTML = `
-                    <td><input type="checkbox" class="mem-checkbox" value="${mem.id}"></td>
+                    <td><input type="checkbox" class="mem-checkbox" value="${escapeHtml(mem.id)}"></td>
                     <td>
-                        <div class="cell-content" title="${mem.text.replace(/"/g, '&quot;')}">${mem.text}</div>
+                        <div class="cell-content" title="${escapeHtml(mem.text)}">${escapeHtml(mem.text)}</div>
                     </td>
                     <td>${getDnaBadgeHTML(mem.dna)}</td>
                     <td>
@@ -324,10 +332,10 @@ async function loadMemories() {
                     <td style="font-size: 0.85rem; color: var(--text-secondary);">${formatTime(mem.timestamp)}</td>
                     <td>
                         <div class="actions-cell">
-                            <button class="btn icon-btn edit-mem-btn" data-id="${mem.id}" data-text="${mem.text.replace(/"/g, '&quot;')}" title="Edit">
+                            <button class="btn icon-btn edit-mem-btn" data-id="${escapeHtml(mem.id)}" data-text="${escapeHtml(mem.text)}" title="Edit">
                                 <i class="ph ph-pencil-simple"></i>
                             </button>
-                            <button class="btn icon-btn delete-mem-btn" data-id="${mem.id}" title="Delete">
+                            <button class="btn icon-btn delete-mem-btn" data-id="${escapeHtml(mem.id)}" title="Delete">
                                 <i class="ph ph-trash"></i>
                             </button>
                         </div>
@@ -362,7 +370,7 @@ async function loadMemories() {
         updateBatchDeleteButton();
         
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted" style="color: var(--danger)">Error loading memories: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted" style="color: var(--danger)">Error loading memories: ${escapeHtml(e.message)}</td></tr>`;
     }
 }
 
@@ -408,7 +416,7 @@ function initRecallView() {
                 resultsContainer.innerHTML = `
                     <div class="empty-state">
                         <i class="ph ph-ghost"></i>
-                        <p>No cognitive resonance found for "${query}".</p>
+                        <p>No cognitive resonance found for "${escapeHtml(query)}".</p>
                     </div>`;
             } else {
                 res.results.forEach((r, idx) => {
@@ -426,13 +434,13 @@ function initRecallView() {
                                 <i class="ph ph-target"></i> ${(r.score * 100).toFixed(1)}% Match
                             </div>
                         </div>
-                        <div class="result-text">${r.text}</div>
+                        <div class="result-text">${escapeHtml(r.text)}</div>
                     `;
                     resultsContainer.appendChild(card);
                 });
             }
         } catch (e) {
-            resultsContainer.innerHTML = `<div class="empty-state" style="color: var(--danger)"><i class="ph ph-warning"></i><p>Recall failed: ${e.message}</p></div>`;
+            resultsContainer.innerHTML = `<div class="empty-state" style="color: var(--danger)"><i class="ph ph-warning"></i><p>Recall failed: ${escapeHtml(e.message)}</p></div>`;
         } finally {
             btn.disabled = false;
             btn.innerHTML = 'Recall';

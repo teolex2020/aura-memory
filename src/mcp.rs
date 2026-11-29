@@ -236,19 +236,78 @@ fn err(msg: impl Into<String>) -> McpError {
 
 // ── MCP Server ──
 
+/// What a client (by its `?client=` name) may receive from memory.
+pub type RecallScopeFor = Arc<dyn Fn(Option<&str>) -> crate::recall::RecallScope + Send + Sync>;
+
+/// What `search` returns when the caller sets no limit (as `Aura::search`).
+const SEARCH_DEFAULT_LIMIT: usize = 20;
+
+/// A tool that can show any record is refused to an app whose permissions
+/// leave records out: it would hand over what the app may not see.
+const LIMITED_SCOPE_REFUSAL: &str = "This tool can show any memory, so it is off for apps \
+     with limited memory access. Widen this app's permissions in Aura to use it.";
+
 #[derive(Clone)]
 pub struct AuraMcpServer {
     brain: Arc<Aura>,
+    scope_for: Option<RecallScopeFor>,
     tool_router: ToolRouter<Self>,
 }
 
 #[tool_router]
 impl AuraMcpServer {
     pub fn new(brain: Arc<Aura>) -> Self {
+        Self::with_scope(brain, None)
+    }
+
+    /// Every tool, held to each calling app's permissions: record results
+    /// are filtered by the app's scope, and tools that can show arbitrary
+    /// records are refused when that scope leaves records out.
+    pub fn with_scope(brain: Arc<Aura>, scope_for: Option<RecallScopeFor>) -> Self {
         Self {
             brain,
+            scope_for,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// The calling app's permissions; `None` when none are set (stdio).
+    fn scope(
+        &self,
+        context: &rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Option<crate::recall::RecallScope> {
+        self.scope_for
+            .as_ref()
+            .map(|scope_for| scope_for(client_name(context).as_deref()))
+    }
+
+    /// Fails when the calling app may not see every record.
+    fn require_full_access(
+        &self,
+        context: &rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<(), McpError> {
+        match self.scope(context) {
+            Some(scope) if scope.limits_records() => Err(err(LIMITED_SCOPE_REFUSAL.to_string())),
+            _ => Ok(()),
+        }
+    }
+
+    /// Fails as "not found" when the calling app may not see this record.
+    fn require_visible(
+        &self,
+        context: &rmcp::service::RequestContext<rmcp::RoleServer>,
+        record_id: &str,
+    ) -> Result<(), McpError> {
+        if let Some(scope) = self.scope(context) {
+            let visible = self
+                .brain
+                .get(record_id)
+                .is_some_and(|record| scope.allows(&record));
+            if !visible {
+                return Err(err(format!("record not found: {record_id}")));
+            }
+        }
+        Ok(())
     }
 
     pub fn from_env() -> anyhow::Result<Self> {
@@ -273,13 +332,21 @@ impl AuraMcpServer {
     async fn recall(
         &self,
         Parameters(p): Parameters<RecallParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let ns_vec: Option<Vec<&str>> = p.namespace.as_ref().map(|s| vec![s.as_str()]);
         let ns_slice: Option<&[&str]> = ns_vec.as_deref();
-        let result = self
-            .brain
-            .recall_provenance(&p.query, p.token_budget, None, None, None, ns_slice)
-            .map_err(|e| err(e.to_string()))?;
+        let result = match self.scope(&context) {
+            // the app's permissions decide what it gets; namespaces do not apply
+            Some(scope) => self
+                .brain
+                .recall_provenance_scoped(&p.query, p.token_budget, &scope),
+            None => {
+                self.brain
+                    .recall_provenance(&p.query, p.token_budget, None, None, None, ns_slice)
+            }
+        }
+        .map_err(|e| err(e.to_string()))?;
         Ok(CallToolResult::success(vec![Content::text(result)]))
     }
 
@@ -289,15 +356,26 @@ impl AuraMcpServer {
     async fn recall_structured(
         &self,
         Parameters(p): Parameters<RecallStructuredParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let ns_vec: Option<Vec<&str>> = p.namespace.as_ref().map(|s| vec![s.as_str()]);
         let ns_slice: Option<&[&str]> = ns_vec.as_deref();
+        let scope = self.scope(&context);
+        let top_k = p.top_k.unwrap_or(20);
+        // records the app may not see are dropped, so ask for more
+        let asked = if scope.is_some() {
+            top_k.saturating_mul(4)
+        } else {
+            top_k
+        };
         let results = self
             .brain
-            .recall_structured(&p.query, p.top_k, None, None, None, ns_slice)
+            .recall_structured(&p.query, Some(asked), None, None, None, ns_slice)
             .map_err(|e| err(e.to_string()))?;
         let items: Vec<serde_json::Value> = results
             .iter()
+            .filter(|(_, rec)| scope.as_ref().is_none_or(|scope| scope.allows(rec)))
+            .take(top_k)
             .map(|(score, rec)| {
                 serde_json::json!({
                     "id": rec.id,
@@ -432,15 +510,19 @@ impl AuraMcpServer {
     async fn search(
         &self,
         Parameters(p): Parameters<SearchParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        let scope = self.scope(&context);
         let level = p.level.as_deref().and_then(parse_level);
+        // the search's own cut comes after the app's scope
+        let limit = scope.as_ref().map(|_| usize::MAX);
         let ns_vec: Option<Vec<&str>> = p.namespace.as_ref().map(|s| vec![s.as_str()]);
         let ns_slice: Option<&[&str]> = ns_vec.as_deref();
         let results = self.brain.search(
             p.query.as_deref(),
             level,
             p.tags,
-            None,
+            limit,
             p.content_type.as_deref(),
             p.source_type.as_deref(),
             ns_slice,
@@ -448,6 +530,8 @@ impl AuraMcpServer {
         );
         let items: Vec<serde_json::Value> = results
             .iter()
+            .filter(|r| scope.as_ref().is_none_or(|scope| scope.allows(r)))
+            .take(SEARCH_DEFAULT_LIMIT)
             .map(|r| {
                 serde_json::json!({
                     "id": r.id, "content": r.content,
@@ -475,7 +559,9 @@ impl AuraMcpServer {
     async fn cross_namespace_digest(
         &self,
         Parameters(p): Parameters<CrossNamespaceDigestParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let namespaces_ref = p
             .namespaces
             .as_ref()
@@ -511,7 +597,9 @@ impl AuraMcpServer {
     async fn explain_record(
         &self,
         Parameters(p): Parameters<ExplainRecordParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_visible(&context, &p.record_id)?;
         let item = self
             .brain
             .explain_record(&p.record_id)
@@ -526,7 +614,9 @@ impl AuraMcpServer {
     async fn explain_recall(
         &self,
         Parameters(p): Parameters<ExplainRecallParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let ns_vec: Option<Vec<&str>> = p.namespace.as_ref().map(|s| vec![s.as_str()]);
         let ns_slice: Option<&[&str]> = ns_vec.as_deref();
         let explanation = self.brain.explain_recall(
@@ -546,7 +636,10 @@ impl AuraMcpServer {
     async fn explainability_bundle(
         &self,
         Parameters(p): Parameters<ExplainRecordParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        // the bundle walks provenance into other records
+        self.require_full_access(&context)?;
         let bundle = self
             .brain
             .explainability_bundle(&p.record_id)
@@ -561,7 +654,9 @@ impl AuraMcpServer {
     async fn correction_log(
         &self,
         Parameters(p): Parameters<CorrectionLogParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let max = p.limit.unwrap_or(50).min(200);
         let mut entries = if let (Some(target_kind), Some(target_id)) =
             (p.target_kind.as_deref(), p.target_id.as_deref())
@@ -583,7 +678,9 @@ impl AuraMcpServer {
     async fn correction_review_queue(
         &self,
         Parameters(p): Parameters<CorrectionReviewQueueParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let queue = self.brain.get_correction_review_queue(p.limit);
         let json = serde_json::to_string(&queue).map_err(|e| err(e.to_string()))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
@@ -595,7 +692,9 @@ impl AuraMcpServer {
     async fn contradiction_review_queue(
         &self,
         Parameters(p): Parameters<ContradictionReviewQueueParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let queue = self
             .brain
             .get_contradiction_review_queue(p.namespace.as_deref(), p.limit);
@@ -609,7 +708,9 @@ impl AuraMcpServer {
     async fn suggested_corrections(
         &self,
         Parameters(p): Parameters<SuggestedCorrectionsParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let report = self.brain.get_suggested_corrections_report(p.limit);
         let json = serde_json::to_string(&report).map_err(|e| err(e.to_string()))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
@@ -639,7 +740,9 @@ impl AuraMcpServer {
     async fn policy_lifecycle(
         &self,
         Parameters(p): Parameters<PolicyLifecycleParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let summary = self
             .brain
             .get_policy_lifecycle_summary(p.action_limit, p.domain_limit);
@@ -668,7 +771,9 @@ impl AuraMcpServer {
     async fn belief_instability(
         &self,
         Parameters(p): Parameters<BeliefInstabilityParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let payload = serde_json::json!({
             "summary": self.brain.get_belief_instability_summary(),
             "high_volatility": self.brain.get_high_volatility_beliefs(p.min_volatility, p.limit),
@@ -685,7 +790,9 @@ impl AuraMcpServer {
     async fn memory_health(
         &self,
         Parameters(p): Parameters<MemoryHealthParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.require_full_access(&context)?;
         let digest = self.brain.get_memory_health_digest(p.limit);
         let json = serde_json::to_string(&digest).map_err(|e| err(e.to_string()))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
@@ -880,7 +987,7 @@ pub mod app {
     const MEMORY_MAP_GROUPS: usize = 8;
 
     /// What a client (by its `?client=` name) may receive from memory.
-    pub type ScopeFor = Arc<dyn Fn(Option<&str>) -> crate::recall::RecallScope + Send + Sync>;
+    pub type ScopeFor = super::RecallScopeFor;
 
     /// Memory to hand an agent together with the user's message, asked for by
     /// `aura-bridge hook` before the agent starts. Gets the client's name and
@@ -1049,11 +1156,13 @@ pub mod app {
             let started = std::time::Instant::now();
             let scope = self.scope(&context);
             let limit = p.limit.unwrap_or(10).min(50);
+            // every match, then the app's scope: a cut taken before the scope
+            // could be all records the app may not see
             let results = self.brain.search(
                 Some(&p.query),
                 None,
                 None,
-                Some(limit * 4),
+                Some(usize::MAX),
                 None,
                 None,
                 None,
@@ -1250,7 +1359,7 @@ pub async fn serve_http(
     let service = StreamableHttpService::new(
         move || {
             Ok(if advanced.load(std::sync::atomic::Ordering::Relaxed) {
-                app::Tools::Full(AuraMcpServer::new(brain.clone()))
+                app::Tools::Full(AuraMcpServer::with_scope(brain.clone(), scope_for.clone()))
             } else {
                 app::Tools::App(app::AppMcpServer::with_sink(
                     brain.clone(),

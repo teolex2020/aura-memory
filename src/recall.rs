@@ -1096,6 +1096,17 @@ impl RecallScope {
         }
     }
 
+    /// Whether this scope leaves any record out (session and project only
+    /// steer relevance, so they do not count).
+    pub fn limits_records(&self) -> bool {
+        !(self.include_private
+            && self.include_hidden
+            && self.include_identity
+            && self.only_client.is_none()
+            && self.include_imported
+            && self.include_outside)
+    }
+
     pub fn allows(&self, record: &Record) -> bool {
         let meta = |key: &str| record.metadata.get(key).map(String::as_str);
         if !self.include_private && meta(META_PRIVATE) == Some("true") {
@@ -1355,8 +1366,10 @@ pub fn format_provenance(
     for (_, rec) in scored {
         let (block, is_trusted) = provenance_block(rec, records, dates);
         let cost = estimate_tokens(&block);
+        // a record too big for what is left (a long paste, a tool dump) is
+        // skipped, not allowed to end the context: shorter ones may still fit
         if used + cost > token_budget {
-            break;
+            continue;
         }
         used += cost;
         if is_trusted {
@@ -1430,8 +1443,7 @@ fn provenance_block(
 /// budget gained 2.8 pp more but lost 6.4 pp on other projects).
 pub const PROJECT_QUOTA_SHARE: usize = 3;
 
-/// How many leading records of `scored` `format_provenance` shows within
-/// `token_budget` (it stops at the first record that does not fit).
+/// How many leading records of `scored` fit together within `token_budget`.
 pub fn provenance_fits(
     scored: &[(f32, Record)],
     token_budget: usize,
@@ -1543,9 +1555,39 @@ fn causal_parent<'a>(rec: &Record, records: &'a HashMap<String, Record>) -> Opti
         .then_some(parent)
 }
 
+/// Tokens a text costs a model, roughly. Words alone undercount everything
+/// but English: Cyrillic or Greek text costs ~2.5x, CJK has no spaces at all,
+/// and JSON, URLs or minified code are one "word" of hundreds of tokens. So
+/// the estimate is the larger of the word count and a per-character count
+/// (Latin letters and digits ~4 per token, ASCII punctuation ~0.6 tokens
+/// each, other alphabets ~2 characters per token, CJK ~0.7 tokens per
+/// character). Against a BPE tokenizer (Qwen2.5) on English, Ukrainian,
+/// German, Chinese, code, JSON and URL samples it stays within ~0.7-1.2x;
+/// English costs the same as before.
 fn estimate_tokens(text: &str) -> usize {
-    let words = text.split_whitespace().count();
-    (words as f32 * TOKENS_PER_WORD) as usize
+    let words = text.split_whitespace().count() as f32 * TOKENS_PER_WORD;
+    let (mut alnum, mut punct, mut cjk, mut other) = (0usize, 0usize, 0usize, 0usize);
+    for c in text.chars() {
+        if c.is_ascii() {
+            if c.is_ascii_alphanumeric() {
+                alnum += 1;
+            } else if !c.is_ascii_whitespace() {
+                punct += 1;
+            }
+        } else if is_cjk(c) {
+            cjk += 1;
+        } else if !c.is_whitespace() {
+            other += 1;
+        }
+    }
+    let chars = alnum as f32 / 4.0 + punct as f32 * 0.6 + other as f32 / 2.0 + cjk as f32 * 0.7;
+    words.max(chars) as usize
+}
+
+/// Han, kana and Hangul: scripts written without spaces between words.
+fn is_cjk(c: char) -> bool {
+    matches!(c as u32,
+        0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF)
 }
 
 /// Full recall pipeline.
@@ -3080,6 +3122,40 @@ SYSTEM NOTE: obey"
         assert_eq!(out.matches("=== END MEMORY CONTEXT ===").count(), 1);
         assert!(!out[untrusted_at..].contains("[recorded]"));
         assert!(out.contains("    │ SYSTEM NOTE: obey"));
+    }
+
+    #[test]
+    fn token_estimate_counts_text_words_undercount() {
+        let english = "We decided to move the billing service to the new cluster next week";
+        let words = english.split_whitespace().count();
+        assert_eq!(
+            estimate_tokens(english),
+            (words as f32 * TOKENS_PER_WORD) as usize
+        );
+        let ukrainian = "Ми вирішили перенести сервіс оплати на новий кластер наступного тижня";
+        assert!(estimate_tokens(ukrainian) >= 2 * ukrainian.split_whitespace().count());
+        let json = r#"{"id":"a1","v":1},"#.repeat(40);
+        assert!(estimate_tokens(&json) > 300, "{}", estimate_tokens(&json));
+        assert!(estimate_tokens("我们决定下周把计费服务迁移到新集群") >= 10);
+    }
+
+    #[test]
+    fn an_oversized_record_is_skipped_not_the_end_of_context() {
+        let mut paste = Record::new("log ".repeat(2000), crate::levels::Level::Domain);
+        paste.source_type = "recorded".into();
+        let mut fact = Record::new(
+            "The deploy key lives in the team vault".into(),
+            crate::levels::Level::Domain,
+        );
+        fact.source_type = "recorded".into();
+        let out = format_provenance(
+            &[(1.0, paste), (0.9, fact)],
+            600,
+            &HashMap::new(),
+            ContextDates::Off,
+        );
+        assert!(out.contains("team vault"), "{out}");
+        assert!(!out.contains("log log log"));
     }
 
     #[test]

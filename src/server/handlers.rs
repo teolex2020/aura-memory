@@ -71,12 +71,26 @@ pub(super) async fn update_memory(
     Json(payload): Json<UpdateRequest>,
 ) -> impl IntoResponse {
     let mem = state.memory.as_ref();
-    mem.delete_synapse(&payload.id);
-    match mem.process(&payload.text, Some(true)) {
-        Ok(_) => (
+    // Edit in place: a delete followed by a failed store would lose the record.
+    match mem.update(
+        &payload.id,
+        Some(&payload.text),
+        None,
+        None,
+        None,
+        None,
+        None,
+    ) {
+        Ok(Some(_)) => (
             StatusCode::OK,
             Json(ProcessResponse {
                 status: "Updated".to_string(),
+            }),
+        ),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(ProcessResponse {
+                status: "Not found".to_string(),
             }),
         ),
         Err(e) => (

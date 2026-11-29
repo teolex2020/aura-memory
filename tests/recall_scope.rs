@@ -395,3 +395,31 @@ fn hidden_records_reach_no_app() {
     assert!(all.contains("9090"), "{all}");
     assert!(a.get(&id).is_some());
 }
+
+#[test]
+fn records_an_app_may_not_see_cannot_crowd_out_the_rest() {
+    let (_d, a) = open();
+    for n in 0..60 {
+        put(
+            &a,
+            &format!("billing cluster migration billing cluster migration step {n}"),
+            Level::Domain,
+            "recorded",
+            &[(aura::recall::META_HIDDEN, "true")],
+            None,
+        );
+    }
+    put(
+        &a,
+        "Dana owns the billing migration",
+        Level::Domain,
+        "recorded",
+        &[],
+        None,
+    );
+    let out = a
+        .recall_provenance_scoped("billing cluster migration", Some(2048), &cloud())
+        .unwrap();
+    assert!(out.contains("Dana owns"), "{out}");
+    assert!(!out.contains("step "), "{out}");
+}

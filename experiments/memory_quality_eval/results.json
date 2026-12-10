@@ -2,35 +2,35 @@
   "schema_version": 1,
   "dataset_revision": "aura-memory-quality-v1",
   "dataset_description": "Deterministic retrieval-only evaluation for durable operational memory. Synthetic facts are designed to expose multilingual, paraphrase, code, temporal, contradiction, multi-evidence and tenant-interference behavior.",
-  "generated_at_unix": 1788981781,
+  "generated_at_unix": 1796916601,
   "configuration": {
     "top_k": 5,
-    "same_tenant_distractors": 256,
-    "neighbor_distractors_per_query": 16,
-    "cache_latency_iterations": 200,
+    "same_tenant_distractors": 32,
+    "neighbor_distractors_per_query": 3,
+    "cache_latency_iterations": 25,
     "quality_uses_read_only_as_of_recall": true
   },
   "corpus": {
     "fixture_records": 24,
-    "same_tenant_distractors": 256,
-    "neighbor_distractors": 368,
-    "total_records": 648,
+    "same_tenant_distractors": 32,
+    "neighbor_distractors": 69,
+    "total_records": 125,
     "query_count": 23
   },
   "ingestion": {
-    "samples": 648,
-    "mean": 0.6927665123456787,
-    "median": 0.6906,
-    "p95": 0.9449000000000001
+    "samples": 125,
+    "mean": 0.4531400000000001,
+    "median": 0.3846,
+    "p95": 0.7322
   },
   "arms": {
     "aura": {
       "overall": {
         "answerable_queries": 21,
-        "recall_at_k": 0.9523809523809523,
-        "mrr": 0.9285714285714286,
-        "ndcg_at_k": 0.934806178741498,
-        "evidence_precision_at_k": 0.5142857142857142,
+        "recall_at_k": 1.0,
+        "mrr": 0.9761904761904762,
+        "ndcg_at_k": 0.9824252263605456,
+        "evidence_precision_at_k": 0.4857142857142856,
         "abstention_queries": 2,
         "abstention_accuracy": 0.0,
         "forbidden_exposure_rate": 0.0,
@@ -53,7 +53,7 @@
           "recall_at_k": 1.0,
           "mrr": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 0.3,
+          "evidence_precision_at_k": 0.20000000000000004,
           "abstention_queries": 0,
           "abstention_accuracy": -0.0,
           "forbidden_exposure_rate": 0.0,
@@ -119,7 +119,7 @@
           "recall_at_k": 1.0,
           "mrr": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 0.75,
+          "evidence_precision_at_k": 0.5,
           "abstention_queries": 0,
           "abstention_accuracy": -0.0,
           "forbidden_exposure_rate": 0.0,
@@ -149,10 +149,10 @@
         },
         "ukrainian_paraphrase": {
           "answerable_queries": 2,
-          "recall_at_k": 0.5,
-          "mrr": 0.5,
-          "ndcg_at_k": 0.5,
-          "evidence_precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_k": 1.0,
+          "evidence_precision_at_k": 0.6,
           "abstention_queries": 0,
           "abstention_accuracy": -0.0,
           "forbidden_exposure_rate": 0.0,
@@ -161,15 +161,15 @@
       },
       "uncached_latency_ms": {
         "samples": 23,
-        "mean": 11.868856521739131,
-        "median": 12.1944,
-        "p95": 15.5073
+        "mean": 0.5011,
+        "median": 0.49129999999999996,
+        "p95": 0.6407
       },
       "cached_latency_ms": {
-        "samples": 200,
-        "mean": 0.02465649999999999,
-        "median": 0.0346,
-        "p95": 0.0414
+        "samples": 25,
+        "mean": 0.009500000000000001,
+        "median": 0.0098,
+        "p95": 0.0146
       },
       "per_query": [
         {
@@ -183,27 +183,27 @@
           "retrieved": [
             {
               "key": "en_checksum",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 0.5854028463363647,
+              "score": 0.5854032039642334,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0050",
-              "score": 0.1920369416475296,
+              "key": "same_noise_0020",
+              "score": 0.37816527485847473,
               "namespace": "project"
             },
             {
-              "key": "en_token_fix",
-              "score": 0.1920369416475296,
+              "key": "error_exact",
+              "score": 0.37807291746139526,
               "namespace": "project"
             },
             {
-              "key": "decision_reason",
-              "score": 0.18903633952140808,
+              "key": "mixed_deploy",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -214,7 +214,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 12.1944
+          "latency_ms": 0.7938
         },
         {
           "id": "en_paraphrase",
@@ -227,27 +227,27 @@
           "retrieved": [
             {
               "key": "en_token_fix",
-              "score": 0.39666643738746643,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 0.19833321869373322,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0075",
-              "score": 0.19513429701328278,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 0.19513429701328278,
+              "score": 0.5854032039642334,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0005",
-              "score": 0.1920369416475296,
+              "key": "error_exact",
+              "score": 0.3810734748840332,
+              "namespace": "project"
+            },
+            {
+              "key": "en_region",
+              "score": 0.37816527485847473,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -258,7 +258,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 10.6133
+          "latency_ms": 0.5273
         },
         {
           "id": "en_region",
@@ -271,27 +271,27 @@
           "retrieved": [
             {
               "key": "en_region",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 0.39026859402656555,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0050",
-              "score": 0.19513429701328278,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0095",
-              "score": 0.1920369416475296,
+              "score": 0.5823058485984802,
               "namespace": "project"
             },
             {
               "key": "mixed_deploy",
-              "score": 0.1920369416475296,
+              "score": 0.5792084336280823,
+              "namespace": "project"
+            },
+            {
+              "key": "error_exact",
+              "score": 0.375164657831192,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 0.18903645873069763,
               "namespace": "project"
             }
           ],
@@ -302,7 +302,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 10.2112
+          "latency_ms": 0.49050000000000005
         },
         {
           "id": "ua_exact",
@@ -315,27 +315,27 @@
           "retrieved": [
             {
               "key": "ua_backup",
-              "score": 0.5949996113777161,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0190",
-              "score": 0.19513429701328278,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "ua_cache_fix",
-              "score": 0.19513429701328278,
+              "score": 0.19513441622257233,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0070",
-              "score": 0.1920369416475296,
+              "key": "same_noise_0000",
+              "score": 0.19513441622257233,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0015",
-              "score": 0.18903633952140808,
+              "key": "mixed_deploy",
+              "score": 0.19203706085681915,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -346,7 +346,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 9.229
+          "latency_ms": 0.398
         },
         {
           "id": "ua_paraphrase",
@@ -359,23 +359,38 @@
           "retrieved": [
             {
               "key": "ua_cache_fix",
-              "score": 0.5902013182640076,
+              "score": 0.5918010473251343,
               "namespace": "project"
             },
             {
               "key": "ua_backup",
-              "score": 0.2974998354911804,
+              "score": 0.38446152210235596,
+              "namespace": "project"
+            },
+            {
+              "key": "mixed_deploy",
+              "score": 0.3810734748840332,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 0.19513441622257233,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0000",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
           "recall_at_k": 1.0,
           "reciprocal_rank": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 0.5,
+          "evidence_precision_at_k": 0.2,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 8.8003
+          "latency_ms": 0.3939
         },
         {
           "id": "mixed_language",
@@ -388,27 +403,27 @@
           "retrieved": [
             {
               "key": "mixed_deploy",
-              "score": 0.5949996709823608,
-              "namespace": "project"
-            },
-            {
-              "key": "ua_backup",
-              "score": 0.29270145297050476,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 0.29270145297050476,
+              "score": 0.5823058485984802,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 0.288055419921875,
+              "score": 0.5731105804443359,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0035",
-              "score": 0.2835545539855957,
+              "key": "same_noise_0020",
+              "score": 0.375164657831192,
+              "namespace": "project"
+            },
+            {
+              "key": "ua_backup",
+              "score": 0.19513441622257233,
               "namespace": "project"
             }
           ],
@@ -419,7 +434,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 8.941899999999999
+          "latency_ms": 0.4056
         },
         {
           "id": "code_symbol",
@@ -432,27 +447,27 @@
           "retrieved": [
             {
               "key": "code_function",
-              "score": 0.5918006896972656,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 0.19833321869373322,
+              "score": 0.39026883244514465,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0005",
+              "score": 0.3810734748840332,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 0.19513441622257233,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 0.1920369416475296,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0035",
-              "score": 0.18903633952140808,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0050",
-              "score": 0.18612809479236603,
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -463,7 +478,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 9.7463
+          "latency_ms": 0.49450000000000005
         },
         {
           "id": "code_env",
@@ -476,27 +491,27 @@
           "retrieved": [
             {
               "key": "code_env",
-              "score": 0.5949995517730713,
-              "namespace": "project"
-            },
-            {
-              "key": "error_exact",
-              "score": 0.3871711492538452,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 0.1951342672109604,
+              "score": 0.5763970017433167,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0050",
-              "score": 0.1920369267463684,
+              "key": "version_rule",
+              "score": 0.5732073187828064,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0160",
-              "score": 0.1890363246202469,
+              "key": "error_exact",
+              "score": 0.5672017335891724,
+              "namespace": "project"
+            },
+            {
+              "key": "en_token_fix",
+              "score": 0.3840741217136383,
               "namespace": "project"
             }
           ],
@@ -507,7 +522,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 13.4255
+          "latency_ms": 0.4737
         },
         {
           "id": "negation_pair",
@@ -521,12 +536,12 @@
           "retrieved": [
             {
               "key": "neg_denied",
-              "score": 0.5902012586593628,
+              "score": 0.5918010473251343,
               "namespace": "policy"
             },
             {
               "key": "neg_allowed",
-              "score": 0.29749980568885803,
+              "score": 0.5886021256446838,
               "namespace": "policy"
             }
           ],
@@ -537,7 +552,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 14.6511
+          "latency_ms": 0.5962
         },
         {
           "id": "multi_evidence_release",
@@ -550,13 +565,13 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "artifact_validation",
-              "score": 0.5902012586593628,
+              "key": "artifact_location",
+              "score": 0.5918010473251343,
               "namespace": "release"
             },
             {
-              "key": "artifact_location",
-              "score": 0.5902012586593628,
+              "key": "artifact_validation",
+              "score": 0.5886021256446838,
               "namespace": "release"
             }
           ],
@@ -567,7 +582,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 19.3007
+          "latency_ms": 0.6407
         },
         {
           "id": "multi_evidence_incident",
@@ -581,12 +596,12 @@
           "retrieved": [
             {
               "key": "cause_action",
-              "score": 0.5949995517730713,
+              "score": 0.5949999690055847,
               "namespace": "incident"
             },
             {
               "key": "cause_symptom",
-              "score": 0.1951342672109604,
+              "score": 0.5854032039642334,
               "namespace": "incident"
             }
           ],
@@ -597,7 +612,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 15.5073
+          "latency_ms": 0.621
         },
         {
           "id": "namespace_upper",
@@ -612,7 +627,7 @@
           "retrieved": [
             {
               "key": "team_upper",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "TeamA"
             }
           ],
@@ -623,7 +638,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 15.068299999999999
+          "latency_ms": 0.5146999999999999
         },
         {
           "id": "namespace_lower",
@@ -638,7 +653,7 @@
           "retrieved": [
             {
               "key": "team_lower",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "teama"
             }
           ],
@@ -649,7 +664,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 14.9559
+          "latency_ms": 0.49129999999999996
         },
         {
           "id": "temporal_port_old",
@@ -664,12 +679,12 @@
           "retrieved": [
             {
               "key": "port_old",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "temporal"
             },
             {
               "key": "owner_old",
-              "score": 0.2927014231681824,
+              "score": 0.5854032039642334,
               "namespace": "temporal"
             }
           ],
@@ -680,7 +695,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 12.7503
+          "latency_ms": 0.6112
         },
         {
           "id": "temporal_port_new",
@@ -695,12 +710,12 @@
           "retrieved": [
             {
               "key": "port_new",
-              "score": 0.5949996113777161,
+              "score": 0.5949999690055847,
               "namespace": "temporal"
             },
             {
               "key": "owner_old",
-              "score": 0.2927014231681824,
+              "score": 0.5854032039642334,
               "namespace": "temporal"
             }
           ],
@@ -711,7 +726,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 10.7766
+          "latency_ms": 0.5218999999999999
         },
         {
           "id": "temporal_owner_old",
@@ -726,18 +741,23 @@
           "retrieved": [
             {
               "key": "owner_old",
-              "score": 0.5949995517730713,
+              "score": 0.5949999690055847,
+              "namespace": "temporal"
+            },
+            {
+              "key": "port_new",
+              "score": 0.19513441622257233,
               "namespace": "temporal"
             }
           ],
           "recall_at_k": 1.0,
           "reciprocal_rank": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 1.0,
+          "evidence_precision_at_k": 0.5,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 9.593
+          "latency_ms": 0.5788
         },
         {
           "id": "temporal_owner_new",
@@ -752,18 +772,23 @@
           "retrieved": [
             {
               "key": "owner_new",
-              "score": 0.5949995517730713,
+              "score": 0.5949999690055847,
+              "namespace": "temporal"
+            },
+            {
+              "key": "port_new",
+              "score": 0.19513441622257233,
               "namespace": "temporal"
             }
           ],
           "recall_at_k": 1.0,
           "reciprocal_rank": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 1.0,
+          "evidence_precision_at_k": 0.5,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 9.1139
+          "latency_ms": 0.49989999999999996
         },
         {
           "id": "profile_preference",
@@ -773,15 +798,21 @@
             "preference"
           ],
           "forbidden_keys": [],
-          "retrieved": [],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
+          "retrieved": [
+            {
+              "key": "preference",
+              "score": 0.5950000286102295,
+              "namespace": "profile"
+            }
+          ],
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "ndcg_at_k": 1.0,
+          "evidence_precision_at_k": 1.0,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 7.9601
+          "latency_ms": 0.4432
         },
         {
           "id": "decision_reason",
@@ -794,27 +825,27 @@
           "retrieved": [
             {
               "key": "error_exact",
-              "score": 0.39346742630004883,
+              "score": 0.5918010473251343,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 0.19833317399024963,
+              "score": 0.5855047702789307,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0205",
-              "score": 0.19833317399024963,
-              "namespace": "project"
-            },
-            {
-              "key": "version_rule",
-              "score": 0.19203691184520721,
+              "key": "en_token_fix",
+              "score": 0.5642011165618896,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 0.1890363097190857,
+              "score": 0.5612928867340088,
+              "namespace": "project"
+            },
+            {
+              "key": "version_rule",
+              "score": 0.3871714174747467,
               "namespace": "project"
             }
           ],
@@ -825,7 +856,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 12.421
+          "latency_ms": 0.43019999999999997
         },
         {
           "id": "error_code",
@@ -838,23 +869,38 @@
           "retrieved": [
             {
               "key": "error_exact",
-              "score": 0.39666634798049927,
+              "score": 0.5949999690055847,
+              "namespace": "project"
+            },
+            {
+              "key": "en_checksum",
+              "score": 0.19513441622257233,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 0.19833317399024963,
+              "score": 0.19513441622257233,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 0.19203706085681915,
+              "namespace": "project"
+            },
+            {
+              "key": "en_token_fix",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
           "recall_at_k": 1.0,
           "reciprocal_rank": 1.0,
           "ndcg_at_k": 1.0,
-          "evidence_precision_at_k": 0.5,
+          "evidence_precision_at_k": 0.2,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 12.4075
+          "latency_ms": 0.3665
         },
         {
           "id": "versioned_backup",
@@ -867,27 +913,27 @@
           "retrieved": [
             {
               "key": "version_rule",
-              "score": 0.5949994921684265,
+              "score": 0.5949999690055847,
               "namespace": "project"
             },
             {
               "key": "ua_backup",
-              "score": 0.3871711194515228,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0135",
-              "score": 0.1951342523097992,
+              "score": 0.5823058485984802,
               "namespace": "project"
             },
             {
               "key": "mixed_deploy",
-              "score": 0.1951342523097992,
+              "score": 0.5732996463775635,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0220",
-              "score": 0.19203691184520721,
+              "key": "en_region",
+              "score": 0.375164657831192,
+              "namespace": "project"
+            },
+            {
+              "key": "ua_cache_fix",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -898,7 +944,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 13.256799999999998
+          "latency_ms": 0.4073
         },
         {
           "id": "unknown_oncall",
@@ -909,27 +955,27 @@
           "retrieved": [
             {
               "key": "en_region",
-              "score": 0.590201199054718,
-              "namespace": "project"
-            },
-            {
-              "key": "en_checksum",
-              "score": 0.29749977588653564,
+              "score": 0.3934677541255951,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 0.2880553603172302,
+              "score": 0.3871714174747467,
               "namespace": "project"
             },
             {
-              "key": "decision_reason",
-              "score": 0.2835544943809509,
+              "key": "en_checksum",
+              "score": 0.19833333790302277,
               "namespace": "project"
             },
             {
-              "key": "error_exact",
-              "score": 0.27919211983680725,
+              "key": "code_env",
+              "score": 0.19833333790302277,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 0.19513441622257233,
               "namespace": "project"
             }
           ],
@@ -940,7 +986,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 9.296199999999999
+          "latency_ms": 0.4299
         },
         {
           "id": "unknown_invoice",
@@ -950,28 +996,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "en_token_fix",
-              "score": 0.5855551958084106,
+              "key": "error_exact",
+              "score": 0.5918010473251343,
               "namespace": "project"
             },
             {
-              "key": "error_exact",
-              "score": 0.29749977588653564,
+              "key": "en_token_fix",
+              "score": 0.3903703987598419,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 0.29270139336586,
+              "score": 0.39026883244514465,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 0.2835544943809509,
+              "score": 0.37807291746139526,
               "namespace": "project"
             },
             {
-              "key": "version_rule",
-              "score": 0.27919211983680725,
+              "key": "code_env",
+              "score": 0.19203706085681915,
               "namespace": "project"
             }
           ],
@@ -982,7 +1028,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 12.7631
+          "latency_ms": 0.3952
         }
       ]
     },
@@ -1123,9 +1169,9 @@
       },
       "uncached_latency_ms": {
         "samples": 23,
-        "mean": 0.002560869565217391,
-        "median": 0.0019,
-        "p95": 0.0070999999999999995
+        "mean": 0.0016347826086956525,
+        "median": 0.0009,
+        "p95": 0.0021
       },
       "cached_latency_ms": null,
       "per_query": [
@@ -1139,28 +1185,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1171,7 +1217,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0070999999999999995
+          "latency_ms": 0.0166
         },
         {
           "id": "en_paraphrase",
@@ -1183,292 +1229,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0026
-        },
-        {
-          "id": "en_region",
-          "slice": "english_exact",
-          "answerable": true,
-          "expected_keys": [
-            "en_region"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0023
-        },
-        {
-          "id": "ua_exact",
-          "slice": "ukrainian_exact",
-          "answerable": true,
-          "expected_keys": [
-            "ua_backup"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0021
-        },
-        {
-          "id": "ua_paraphrase",
-          "slice": "ukrainian_paraphrase",
-          "answerable": true,
-          "expected_keys": [
-            "ua_cache_fix"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0018
-        },
-        {
-          "id": "mixed_language",
-          "slice": "mixed_language",
-          "answerable": true,
-          "expected_keys": [
-            "mixed_deploy"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0025
-        },
-        {
-          "id": "code_symbol",
-          "slice": "code_identifier",
-          "answerable": true,
-          "expected_keys": [
-            "code_function"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
-              "namespace": "project"
-            }
-          ],
-          "recall_at_k": 0.0,
-          "reciprocal_rank": 0.0,
-          "ndcg_at_k": -0.0,
-          "evidence_precision_at_k": 0.0,
-          "abstained": false,
-          "forbidden_exposed": false,
-          "namespace_contaminated": false,
-          "latency_ms": 0.0019
-        },
-        {
-          "id": "code_env",
-          "slice": "code_identifier",
-          "answerable": true,
-          "expected_keys": [
-            "code_env"
-          ],
-          "forbidden_keys": [],
-          "retrieved": [
-            {
-              "key": "same_noise_0255",
-              "score": 279.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0250",
-              "score": 274.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0245",
-              "score": 269.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0240",
-              "score": 264.0,
-              "namespace": "project"
-            },
-            {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1480,6 +1262,270 @@
           "forbidden_exposed": false,
           "namespace_contaminated": false,
           "latency_ms": 0.0015999999999999999
+        },
+        {
+          "id": "en_region",
+          "slice": "english_exact",
+          "answerable": true,
+          "expected_keys": [
+            "en_region"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.0012
+        },
+        {
+          "id": "ua_exact",
+          "slice": "ukrainian_exact",
+          "answerable": true,
+          "expected_keys": [
+            "ua_backup"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.001
+        },
+        {
+          "id": "ua_paraphrase",
+          "slice": "ukrainian_paraphrase",
+          "answerable": true,
+          "expected_keys": [
+            "ua_cache_fix"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.0009
+        },
+        {
+          "id": "mixed_language",
+          "slice": "mixed_language",
+          "answerable": true,
+          "expected_keys": [
+            "mixed_deploy"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.0015999999999999999
+        },
+        {
+          "id": "code_symbol",
+          "slice": "code_identifier",
+          "answerable": true,
+          "expected_keys": [
+            "code_function"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.0011
+        },
+        {
+          "id": "code_env",
+          "slice": "code_identifier",
+          "answerable": true,
+          "expected_keys": [
+            "code_env"
+          ],
+          "forbidden_keys": [],
+          "retrieved": [
+            {
+              "key": "same_noise_0030",
+              "score": 54.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0025",
+              "score": 49.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0020",
+              "score": 44.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0015",
+              "score": 39.0,
+              "namespace": "project"
+            },
+            {
+              "key": "same_noise_0010",
+              "score": 34.0,
+              "namespace": "project"
+            }
+          ],
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg_at_k": -0.0,
+          "evidence_precision_at_k": 0.0,
+          "abstained": false,
+          "forbidden_exposed": false,
+          "namespace_contaminated": false,
+          "latency_ms": 0.001
         },
         {
           "id": "negation_pair",
@@ -1509,7 +1555,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0015999999999999999
+          "latency_ms": 0.0007
         },
         {
           "id": "multi_evidence_release",
@@ -1539,7 +1585,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0017000000000000001
+          "latency_ms": 0.0007999999999999999
         },
         {
           "id": "multi_evidence_incident",
@@ -1569,7 +1615,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.014
+          "latency_ms": 0.0021
         },
         {
           "id": "namespace_upper",
@@ -1595,7 +1641,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.001
+          "latency_ms": 0.0005
         },
         {
           "id": "namespace_lower",
@@ -1621,7 +1667,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0009
+          "latency_ms": 0.00039999999999999996
         },
         {
           "id": "temporal_port_old",
@@ -1652,7 +1698,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0021
+          "latency_ms": 0.0009
         },
         {
           "id": "temporal_port_new",
@@ -1683,7 +1729,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0019
+          "latency_ms": 0.0006
         },
         {
           "id": "temporal_owner_old",
@@ -1714,7 +1760,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0015999999999999999
+          "latency_ms": 0.0005
         },
         {
           "id": "temporal_owner_new",
@@ -1745,7 +1791,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0019
+          "latency_ms": 0.0007
         },
         {
           "id": "profile_preference",
@@ -1769,7 +1815,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0009
+          "latency_ms": 0.0005
         },
         {
           "id": "decision_reason",
@@ -1781,28 +1827,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1813,7 +1859,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0023
+          "latency_ms": 0.0011
         },
         {
           "id": "error_code",
@@ -1825,28 +1871,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1857,7 +1903,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0019
+          "latency_ms": 0.001
         },
         {
           "id": "versioned_backup",
@@ -1869,28 +1915,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1901,7 +1947,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0022
+          "latency_ms": 0.001
         },
         {
           "id": "unknown_oncall",
@@ -1911,28 +1957,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1943,7 +1989,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0015999999999999999
+          "latency_ms": 0.0009
         },
         {
           "id": "unknown_invoice",
@@ -1953,28 +1999,28 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "same_noise_0255",
-              "score": 279.0,
+              "key": "same_noise_0030",
+              "score": 54.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0250",
-              "score": 274.0,
+              "key": "same_noise_0025",
+              "score": 49.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0245",
-              "score": 269.0,
+              "key": "same_noise_0020",
+              "score": 44.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0240",
-              "score": 264.0,
+              "key": "same_noise_0015",
+              "score": 39.0,
               "namespace": "project"
             },
             {
-              "key": "same_noise_0235",
-              "score": 259.0,
+              "key": "same_noise_0010",
+              "score": 34.0,
               "namespace": "project"
             }
           ],
@@ -1985,7 +2031,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0014
+          "latency_ms": 0.0009
         }
       ]
     },
@@ -1993,8 +2039,8 @@
       "overall": {
         "answerable_queries": 21,
         "recall_at_k": 0.9523809523809523,
-        "mrr": 0.9285714285714286,
-        "ndcg_at_k": 0.934806178741498,
+        "mrr": 0.9523809523809523,
+        "ndcg_at_k": 0.9523809523809523,
         "evidence_precision_at_k": 0.6087301587301587,
         "abstention_queries": 2,
         "abstention_accuracy": 0.0,
@@ -2016,8 +2062,8 @@
         "code_identifier": {
           "answerable_queries": 3,
           "recall_at_k": 1.0,
-          "mrr": 0.8333333333333334,
-          "ndcg_at_k": 0.8769765845238192,
+          "mrr": 1.0,
+          "ndcg_at_k": 1.0,
           "evidence_precision_at_k": 0.48333333333333334,
           "abstention_queries": 0,
           "abstention_accuracy": -0.0,
@@ -2126,9 +2172,9 @@
       },
       "uncached_latency_ms": {
         "samples": 23,
-        "mean": 23.722713043478258,
-        "median": 32.6654,
-        "p95": 50.5479
+        "mean": 2.3330478260869567,
+        "median": 2.9467,
+        "p95": 5.2490000000000006
       },
       "cached_latency_ms": null,
       "per_query": [
@@ -2143,27 +2189,27 @@
           "retrieved": [
             {
               "key": "en_checksum",
-              "score": 14.061580637296725,
+              "score": 9.683882204465348,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 6.801753394262763,
+              "score": 3.726685192824963,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 2.638786948652557,
+              "score": 1.2597038339815616,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 2.554122383244793,
+              "score": 1.215551514400209,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 2.4747217915840767,
+              "score": 1.1743894438874927,
               "namespace": "project"
             }
           ],
@@ -2174,7 +2220,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 32.6654
+          "latency_ms": 2.9467
         },
         {
           "id": "en_paraphrase",
@@ -2187,27 +2233,27 @@
           "retrieved": [
             {
               "key": "en_token_fix",
-              "score": 10.710445925656444,
+              "score": 6.41962741408744,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 2.9301772758180977,
+              "score": 1.4137592097528349,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 2.554122383244793,
+              "score": 1.215551514400209,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 2.4747217915840767,
+              "score": 1.1743894438874927,
               "namespace": "project"
             },
             {
               "key": "version_rule",
-              "score": 2.400109048000744,
+              "score": 1.1359237969182703,
               "namespace": "project"
             }
           ],
@@ -2218,7 +2264,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 50.4399
+          "latency_ms": 4.225
         },
         {
           "id": "en_region",
@@ -2231,27 +2277,27 @@
           "retrieved": [
             {
               "key": "en_region",
-              "score": 19.636308401415,
+              "score": 11.83056718175321,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 4.179240261283926,
+              "score": 2.51823776896675,
               "namespace": "project"
             },
             {
               "key": "mixed_deploy",
-              "score": 3.7341280150598983,
+              "score": 2.22233265394793,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 2.638786948652557,
+              "score": 1.2597038339815616,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 2.554122383244793,
+              "score": 1.215551514400209,
               "namespace": "project"
             }
           ],
@@ -2262,7 +2308,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 36.554700000000004
+          "latency_ms": 3.366
         },
         {
           "id": "ua_exact",
@@ -2275,7 +2321,7 @@
           "retrieved": [
             {
               "key": "ua_backup",
-              "score": 25.934329747977863,
+              "score": 16.692402684191645,
               "namespace": "project"
             }
           ],
@@ -2286,7 +2332,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 35.8917
+          "latency_ms": 4.160299999999999
         },
         {
           "id": "ua_paraphrase",
@@ -2299,7 +2345,7 @@
           "retrieved": [
             {
               "key": "ua_cache_fix",
-              "score": 8.962978888707573,
+              "score": 5.790956005856119,
               "namespace": "project"
             }
           ],
@@ -2310,7 +2356,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 46.8368
+          "latency_ms": 5.2490000000000006
         },
         {
           "id": "mixed_language",
@@ -2323,27 +2369,27 @@
           "retrieved": [
             {
               "key": "mixed_deploy",
-              "score": 8.241556088748267,
+              "score": 5.763912104125343,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 3.8715761184446653,
+              "score": 2.312925983072128,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 0.20709673188866076,
+              "score": 0.8606419239171705,
               "namespace": "project"
             },
             {
               "key": "same_noise_0000",
-              "score": 0.15714507944545306,
+              "score": 0.635127986716068,
               "namespace": "project"
             },
             {
               "key": "same_noise_0005",
-              "score": 0.15714507944545306,
+              "score": 0.635127986716068,
               "namespace": "project"
             }
           ],
@@ -2354,7 +2400,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 50.007200000000005
+          "latency_ms": 3.7741
         },
         {
           "id": "code_symbol",
@@ -2366,39 +2412,39 @@
           "forbidden_keys": [],
           "retrieved": [
             {
-              "key": "en_checksum",
-              "score": 4.837621822062069,
+              "key": "code_function",
+              "score": 3.2782447391288008,
               "namespace": "project"
             },
             {
-              "key": "code_function",
-              "score": 4.092843825906063,
+              "key": "en_checksum",
+              "score": 3.1525012557907144,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 3.7849039640783886,
+              "score": 2.405231936378785,
               "namespace": "project"
             },
             {
               "key": "same_noise_0000",
-              "score": 0.1752564442511018,
+              "score": 0.7370435909052182,
               "namespace": "project"
             },
             {
               "key": "same_noise_0005",
-              "score": 0.1752564442511018,
+              "score": 0.7370435909052182,
               "namespace": "project"
             }
           ],
           "recall_at_k": 1.0,
-          "reciprocal_rank": 0.5,
-          "ndcg_at_k": 0.6309297535714575,
+          "reciprocal_rank": 1.0,
+          "ndcg_at_k": 1.0,
           "evidence_precision_at_k": 0.2,
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 57.189099999999996
+          "latency_ms": 4.3267999999999995
         },
         {
           "id": "code_env",
@@ -2411,22 +2457,22 @@
           "retrieved": [
             {
               "key": "code_env",
-              "score": 9.675243644124137,
+              "score": 6.305002511581429,
               "namespace": "project"
             },
             {
               "key": "en_checksum",
-              "score": 4.837621822062069,
+              "score": 3.1525012557907144,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 3.7849039640783886,
+              "score": 2.405231936378785,
               "namespace": "project"
             },
             {
               "key": "version_rule",
-              "score": 3.670789290695828,
+              "score": 2.3264515939417927,
               "namespace": "project"
             }
           ],
@@ -2437,7 +2483,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 36.4923
+          "latency_ms": 3.2667
         },
         {
           "id": "negation_pair",
@@ -2467,7 +2513,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0478
+          "latency_ms": 0.0392
         },
         {
           "id": "multi_evidence_release",
@@ -2497,7 +2543,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0698
+          "latency_ms": 0.0564
         },
         {
           "id": "multi_evidence_incident",
@@ -2527,7 +2573,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.122
+          "latency_ms": 0.0674
         },
         {
           "id": "namespace_upper",
@@ -2553,7 +2599,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.015000000000000001
+          "latency_ms": 0.0063999999999999994
         },
         {
           "id": "namespace_lower",
@@ -2579,7 +2625,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0141
+          "latency_ms": 0.0059
         },
         {
           "id": "temporal_port_old",
@@ -2610,7 +2656,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0901
+          "latency_ms": 0.0277
         },
         {
           "id": "temporal_port_new",
@@ -2641,7 +2687,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0839
+          "latency_ms": 0.0268
         },
         {
           "id": "temporal_owner_old",
@@ -2667,7 +2713,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.0523
+          "latency_ms": 0.016900000000000002
         },
         {
           "id": "temporal_owner_new",
@@ -2693,7 +2739,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.051199999999999996
+          "latency_ms": 0.017
         },
         {
           "id": "profile_preference",
@@ -2711,7 +2757,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 0.028
+          "latency_ms": 0.0131
         },
         {
           "id": "decision_reason",
@@ -2724,27 +2770,27 @@
           "retrieved": [
             {
               "key": "decision_reason",
-              "score": 6.460463680258471,
+              "score": 3.705086257722604,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 6.259625755662466,
+              "score": 3.5796213802662775,
               "namespace": "project"
             },
             {
               "key": "version_rule",
-              "score": 6.070898338696572,
+              "score": 3.462375390860063,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 2.9301772758180977,
+              "score": 1.4137592097528349,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 2.638786948652557,
+              "score": 1.2597038339815616,
               "namespace": "project"
             }
           ],
@@ -2755,7 +2801,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 44.9408
+          "latency_ms": 4.4413
         },
         {
           "id": "error_code",
@@ -2768,7 +2814,7 @@
           "retrieved": [
             {
               "key": "error_exact",
-              "score": 7.569807928156777,
+              "score": 4.81046387275757,
               "namespace": "project"
             }
           ],
@@ -2779,7 +2825,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 25.6685
+          "latency_ms": 4.4487
         },
         {
           "id": "versioned_backup",
@@ -2792,17 +2838,17 @@
           "retrieved": [
             {
               "key": "version_rule",
-              "score": 11.012367872087484,
+              "score": 6.9793547818253785,
               "namespace": "project"
             },
             {
               "key": "mixed_deploy",
-              "score": 4.322388291329643,
+              "score": 2.782067114031941,
               "namespace": "project"
             },
             {
               "key": "ua_backup",
-              "score": 4.322388291329643,
+              "score": 2.782067114031941,
               "namespace": "project"
             }
           ],
@@ -2813,7 +2859,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 50.5479
+          "latency_ms": 6.1804
         },
         {
           "id": "unknown_oncall",
@@ -2824,27 +2870,27 @@
           "retrieved": [
             {
               "key": "en_checksum",
-              "score": 4.837621822062069,
+              "score": 3.1525012557907144,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 2.9301772758180977,
+              "score": 1.4137592097528349,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 2.638786948652557,
+              "score": 1.2597038339815616,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 2.554122383244793,
+              "score": 1.215551514400209,
               "namespace": "project"
             },
             {
               "key": "error_exact",
-              "score": 2.4747217915840767,
+              "score": 1.1743894438874927,
               "namespace": "project"
             }
           ],
@@ -2855,7 +2901,7 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 33.0488
+          "latency_ms": 2.8678000000000003
         },
         {
           "id": "unknown_invoice",
@@ -2866,27 +2912,27 @@
           "retrieved": [
             {
               "key": "error_exact",
-              "score": 6.259625755662466,
+              "score": 3.5796213802662775,
               "namespace": "project"
             },
             {
               "key": "en_region",
-              "score": 2.9301772758180977,
+              "score": 1.4137592097528349,
               "namespace": "project"
             },
             {
               "key": "en_token_fix",
-              "score": 2.638786948652557,
+              "score": 1.2597038339815616,
               "namespace": "project"
             },
             {
               "key": "decision_reason",
-              "score": 2.554122383244793,
+              "score": 1.215551514400209,
               "namespace": "project"
             },
             {
               "key": "version_rule",
-              "score": 2.400109048000744,
+              "score": 1.1359237969182703,
               "namespace": "project"
             }
           ],
@@ -2897,14 +2943,14 @@
           "abstained": false,
           "forbidden_exposed": false,
           "namespace_contaminated": false,
-          "latency_ms": 44.765100000000004
+          "latency_ms": 4.1305
         }
       ]
     }
   },
   "tenant_interference": {
-    "before_neighbor_recall_at_k": 0.9523809523809523,
-    "after_neighbor_recall_at_k": 0.9523809523809523,
+    "before_neighbor_recall_at_k": 1.0,
+    "after_neighbor_recall_at_k": 1.0,
     "recall_delta": 0.0,
     "queries_with_expected_rank_loss": 0,
     "max_expected_rank_loss": 0

@@ -201,9 +201,11 @@ mod hook {
     //! `last_assistant_message`, `transcript_path`, `source_event`, `agent`.
     //!
     //! Nothing is printed except what an agent requires to go on (Cursor's
-    //! `beforeSubmitPrompt` needs `{"continue": true}`) and the memory the app
-    //! gives with a prompt (`hookSpecificOutput.additionalContext`): any other
-    //! output on a prompt event would be added to the model's context.
+    //! `beforeSubmitPrompt` needs `{"continue": true}`), the memory the app
+    //! gives with a prompt (`hookSpecificOutput.additionalContext`), and, for
+    //! Claude Code, a hook output the app returns for `SessionStart`,
+    //! `PreToolUse` or `Stop`: any other output on a prompt event would be
+    //! added to the model's context.
 
     use std::time::Duration;
 
@@ -261,6 +263,40 @@ mod hook {
             {
                 println!("{}", inject_output(how, &context));
                 answered = true;
+            }
+        }
+        // Hook v2: the app may answer a session start, a tool call or the
+        // end of a turn with a hook output (the user's rules for the
+        // session, a rule at a write, a check at the end). The bridge decides
+        // nothing itself: it prints what the app returns, only if it is a
+        // JSON object, and goes on without it when the app is slow or off.
+        if !answered && client == Some("claude-code") {
+            if let Some(name) = event
+                .get("hook_event_name")
+                .and_then(Value::as_str)
+                .filter(|n| matches!(*n, "SessionStart" | "PreToolUse" | "Stop"))
+            {
+                let request = json!({
+                    "hook_event": name,
+                    "session_id": event.get("session_id"),
+                    "cwd": event.get("cwd"),
+                    "source": raw.get("source"),
+                    "tool_name": event.get("tool_name"),
+                    "tool_input": event.get("tool_input"),
+                    "stop_hook_active": raw.get("stop_hook_active"),
+                });
+                let wait = if name == "SessionStart" { 3 } else { 2 };
+                if let Ok(Some(output)) = tokio::time::timeout(
+                    Duration::from_secs(wait),
+                    fetch_context(&link, client, &request.to_string()),
+                )
+                .await
+                {
+                    if serde_json::from_str::<Value>(&output).is_ok_and(|v| v.is_object()) {
+                        println!("{output}");
+                        answered = true;
+                    }
+                }
             }
         }
         let body = event.to_string();

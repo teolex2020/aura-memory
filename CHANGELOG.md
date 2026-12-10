@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.65.1
+
+### Added
+
+- **`aura-bridge` relays an app's answer to Claude Code's `SessionStart`, `PreToolUse` and `Stop` hooks.** For these events the bridge asks the app's `/context` endpoint with `hook_event`, `session_id`, `cwd`, `source`, `tool_name`, `tool_input` and `stop_hook_active`, and prints what the app returns when it is a JSON object (a hook output such as `hookSpecificOutput.additionalContext`, `permissionDecision` or `decision: "block"`). The bridge itself decides nothing: an app that answers nothing, is slow (2 s, 3 s for `SessionStart`) or is off changes nothing, as before. Other agents are not asked.
+
 ## 1.65.0
 
 ### Changed

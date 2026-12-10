@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.65.2
+
+### Fixed
+
+- **Release builds: the Intel macOS wheel and dashboard ran on `macos-14`, which GitHub no longer provides** ("The configuration 'macos-14-arm64-us-default' is not supported"), so the 1.65.0 and 1.65.1 releases never reached PyPI. Both now cross-compile on `macos-15`. No code changes: 1.65.2 is 1.65.1 (and 1.65.0) as published to PyPI.
+
 ## 1.65.1
 
 ### Added

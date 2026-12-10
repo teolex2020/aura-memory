@@ -64,7 +64,8 @@ jobs:
     name: Upload to Release
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name == 'release'
+    # Upload what was built even when a macOS runner never came.
+    if: ${{ always() && github.event_name == 'release' }}
     permissions:
       contents: write
     steps:

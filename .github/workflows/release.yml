@@ -25,6 +25,13 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [verify-version, build]
+    # GitHub's macOS runners are often short (2026-12-10: jobs "not acquired
+    # ... even after multiple attempts" and cancelled), which used to skip
+    # this job and publish nothing. Publish whatever wheels were built, as
+    # long as the version check passed and Linux, Windows and the sdist are
+    # there; "Re-run failed jobs" later adds a missing macOS wheel
+    # (skip-existing leaves the files already on PyPI alone).
+    if: ${{ always() && needs.verify-version.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: release
@@ -41,4 +48,10 @@ jobs:
         with:
           name: sdist
           path: dist
+      - name: Check the required files are there
+        run: |
+          ls dist
+          ls dist/*.tar.gz dist/*manylinux*x86_64*.whl dist/*win_amd64.whl
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

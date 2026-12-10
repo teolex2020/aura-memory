@@ -1,18 +1,10 @@
 # Changelog
 
-## 1.65.2
-
-### Fixed
-
-- **Release builds: the Intel macOS wheel and dashboard ran on `macos-14`, which GitHub no longer provides** ("The configuration 'macos-14-arm64-us-default' is not supported"), so the 1.65.0 and 1.65.1 releases never reached PyPI. Both now cross-compile on `macos-15`. No code changes: 1.65.2 is 1.65.1 (and 1.65.0) as published to PyPI.
-
-## 1.65.1
+## 1.65.0
 
 ### Added
 
 - **`aura-bridge` relays an app's answer to Claude Code's `SessionStart`, `PreToolUse` and `Stop` hooks.** For these events the bridge asks the app's `/context` endpoint with `hook_event`, `session_id`, `cwd`, `source`, `tool_name`, `tool_input` and `stop_hook_active`, and prints what the app returns when it is a JSON object (a hook output such as `hookSpecificOutput.additionalContext`, `permissionDecision` or `decision: "block"`). The bridge itself decides nothing: an app that answers nothing, is slow (2 s, 3 s for `SessionStart`) or is off changes nothing, as before. Other agents are not asked.
-
-## 1.65.0
 
 ### Changed
 

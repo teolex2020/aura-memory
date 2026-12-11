@@ -52,6 +52,36 @@ jobs:
         run: |
           ls dist
           ls dist/*.tar.gz dist/*manylinux*x86_64*.whl dist/*win_amd64.whl
+      # On a re-run most files are on PyPI already. Signing them again only
+      # adds calls to Sigstore's transparency log, which failed with a 500 on
+      # 2026-12-11 and took the whole step down; upload only what is missing.
+      - name: Leave out files already on PyPI
+        id: missing
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.request
+          version = os.environ["TAG"].lstrip("v")
+          try:
+              with urllib.request.urlopen(f"https://pypi.org/pypi/aura-memory/{version}/json") as r:
+                  have = {f["filename"] for f in json.load(r)["urls"]}
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+              have = set()
+          left = 0
+          for name in sorted(os.listdir("dist")):
+              if name in have:
+                  os.remove(os.path.join("dist", name))
+                  print("already on PyPI:", name)
+              else:
+                  left += 1
+                  print("to upload:", name)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"left={left}\n")
+          PY
       - uses: pypa/gh-action-pypi-publish@release/v1
+        if: steps.missing.outputs.left != '0'
         with:
           skip-existing: true
